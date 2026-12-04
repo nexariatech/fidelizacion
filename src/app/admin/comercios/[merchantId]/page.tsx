@@ -1,0 +1,42 @@
+import { notFound } from "next/navigation";
+import { AdminMerchantPanels } from "@/components/crm/admin-merchant-panels";
+import { MerchantFile } from "@/components/crm/merchant-file";
+import { hasPermission } from "@/server/auth/context";
+import { requireStaffPermission } from "@/server/auth/session";
+import { getDb } from "@/server/db/client";
+import { DomainError } from "@/server/domain/errors";
+import { isStorageEnabled } from "@/server/integrations/storage";
+import { assignableSellers, auditFor, listPlans, listZones, merchantDetail } from "@/server/services/commercial/queries";
+
+export default async function AdminMerchantPage({ params }: { params: Promise<{ merchantId: string }> }) {
+  const { merchantId } = await params;
+  const { staff } = await requireStaffPermission("admin.merchants");
+  if (!/^[0-9a-f-]{36}$/.test(merchantId)) notFound();
+  const db = getDb();
+  const detail = await merchantDetail(db, staff, merchantId).catch((error) => {
+    if (error instanceof DomainError) notFound();
+    throw error;
+  });
+  const [plans, sellers, zones, history] = await Promise.all([
+    listPlans(db, true),
+    assignableSellers(db),
+    listZones(db),
+    hasPermission(staff, "admin.audit") ? auditFor(db, { merchantId }, 200) : Promise.resolve([]),
+  ]);
+  return (
+    <MerchantFile
+      detail={detail}
+      viewerId={staff.staffUserId}
+      isAdmin
+      canEdit
+      canVisit
+      canContract
+      canReport
+      plans={plans}
+      sellers={sellers}
+      zones={zones.filter((z) => z.active || z.id === detail.merchant.zoneId)}
+      storageEnabled={isStorageEnabled()}
+      adminPanels={<AdminMerchantPanels detail={detail} sellers={sellers} history={history} />}
+    />
+  );
+}

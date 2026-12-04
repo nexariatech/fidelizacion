@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import { branches, customers, merchants, staffAssignments, staffUsers } from "../db/schema";
 import { DomainError } from "../domain/errors";
+import { effectivePermissions, type Permission, type PlatformRole } from "../domain/permissions";
 
 export type StaffAssignment = {
   merchantId: string;
@@ -12,7 +13,13 @@ export type StaffAssignment = {
 export type StaffContext = {
   kind: "staff";
   staffUserId: string;
+  fullName: string;
+  platformRole: PlatformRole;
+  // Igual a platformRole === "admin"; se mantiene por el código previo.
   isPlatformAdmin: boolean;
+  permissions: Permission[];
+  // false: usuario dado de baja. No entra a ningún panel (ver session.ts).
+  active: boolean;
   assignments: StaffAssignment[];
 };
 
@@ -27,7 +34,10 @@ export async function loadStaffContext(db: DbOrTx, authUserId: string): Promise<
   const rows = await db
     .select({
       id: staffUsers.id,
-      isPlatformAdmin: staffUsers.isPlatformAdmin,
+      fullName: staffUsers.fullName,
+      platformRole: staffUsers.platformRole,
+      permissions: staffUsers.permissions,
+      active: staffUsers.active,
       merchantId: staffAssignments.merchantId,
       branchId: staffAssignments.branchId,
       role: staffAssignments.role,
@@ -39,7 +49,18 @@ export async function loadStaffContext(db: DbOrTx, authUserId: string): Promise<
   const assignments = rows.flatMap((r) =>
     r.merchantId && r.role ? [{ merchantId: r.merchantId, branchId: r.branchId, role: r.role }] : [],
   );
-  return { kind: "staff", staffUserId: rows[0].id, isPlatformAdmin: rows[0].isPlatformAdmin, assignments };
+  const user = rows[0];
+  return {
+    kind: "staff",
+    staffUserId: user.id,
+    fullName: user.fullName,
+    platformRole: user.platformRole,
+    isPlatformAdmin: user.active && user.platformRole === "admin",
+    permissions: user.active ? effectivePermissions(user.platformRole, user.permissions) : [],
+    active: user.active,
+    // Un usuario dado de baja pierde también sus accesos a comercios.
+    assignments: user.active ? assignments : [],
+  };
 }
 
 export async function loadCustomerContext(db: DbOrTx, authUserId: string): Promise<CustomerContext | null> {
@@ -77,4 +98,12 @@ export async function requireOperableBranch(db: DbOrTx, ctx: StaffContext, branc
 
 export function requireOwner(ctx: StaffContext, merchantId: string) {
   if (!isOwner(ctx, merchantId)) throw new DomainError("not_found");
+}
+
+export function hasPermission(ctx: StaffContext, permission: Permission): boolean {
+  return ctx.active && ctx.permissions.includes(permission);
+}
+
+export function requirePermission(ctx: StaffContext, permission: Permission) {
+  if (!hasPermission(ctx, permission)) throw new DomainError("forbidden");
 }

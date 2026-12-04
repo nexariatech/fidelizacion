@@ -41,11 +41,12 @@ export async function registerPurchase(db: Db, ctx: StaffContext, rawInput: Regi
     if (!program || !program.active) throw new DomainError("program_inactive");
 
     const [customer] = await tx
-      .select({ id: customers.id, fullName: customers.fullName })
+      .select({ id: customers.id, fullName: customers.fullName, status: customers.status })
       .from(customers)
       .where(eq(customers.dni, input.dni));
     // La caja lo da de alta en el momento (con este DNI ya cargado) y reintenta.
     if (!customer) throw new DomainError("dni_not_registered");
+    if (customer.status === "blocked") throw new DomainError("customer_blocked");
     const customerName = maskName(customer.fullName);
 
     // La membresía se crea en la primera compra si el cliente no se unió antes.

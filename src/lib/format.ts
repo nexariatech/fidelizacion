@@ -25,3 +25,43 @@ export const movementLabels: Record<string, string> = {
   redemption_cancel: "Canje cancelado",
   profile_bonus: "Regalo por completar tus datos", // histórico
 };
+
+const TZ = "America/Argentina/Buenos_Aires";
+const dateTimeAr = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: TZ });
+const dayAr = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZone: TZ });
+const weekdayAr = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ });
+
+// Fechas en hora de Argentina (el servidor corre en UTC).
+export function formatDateTimeAr(date: Date | string | null | undefined) {
+  return date ? dateTimeAr.format(new Date(date)) : "—";
+}
+
+export function formatDayAr(date: Date | string | null | undefined) {
+  if (!date) return "—";
+  // "2026-12-04" (columna date) se muestra tal cual, sin correrse un día.
+  const d = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00-03:00`) : new Date(date);
+  return dayAr.format(d);
+}
+
+export function formatWhen(date: Date | string | null | undefined) {
+  return date ? weekdayAr.format(new Date(date)) : "—";
+}
+
+// Valor para <input type="datetime-local"> en hora de Argentina.
+export function toLocalInput(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+export function moneyInput(cents: number) {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}

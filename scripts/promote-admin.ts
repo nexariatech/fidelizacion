@@ -17,8 +17,8 @@ async function main() {
     if (customer) throw new Error(`${email} es una cuenta de cliente. Registra el administrador en /registro/comercio con otro email.`);
     await db
       .insert(staffUsers)
-      .values({ authUserId, email, fullName: email.split("@")[0], isPlatformAdmin: true })
-      .onConflictDoUpdate({ target: staffUsers.authUserId, set: { isPlatformAdmin: true } });
+      .values({ authUserId, email, fullName: email.split("@")[0], platformRole: "admin" })
+      .onConflictDoUpdate({ target: staffUsers.authUserId, set: { platformRole: "admin", active: true } });
     console.log(`${email} ahora es administrador de plataforma.`);
   } finally {
     await sqlClient.end();

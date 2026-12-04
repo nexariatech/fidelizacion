@@ -5,8 +5,9 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { customers } from "../db/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { loadStaffContext, type CustomerContext, type StaffContext } from "./context";
-import { registerStaffAccount } from "../services/staff-accounts";
+import { hasPermission, loadStaffContext, type CustomerContext, type StaffContext } from "./context";
+import type { Permission } from "../domain/permissions";
+import { acceptStaffInvitation, registerStaffAccount } from "../services/staff-accounts";
 
 export type Viewer = {
   authUserId: string;
@@ -42,6 +43,12 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     loadStaffContext(db, authUserId),
   ]);
   let staff = loadedStaff;
+  if (!customer && !staff) {
+    staff = await acceptStaffInvitation(db, { authUserId, email }).catch((error) => {
+      console.error("No se pudo aceptar la invitación de personal", error);
+      return null;
+    });
+  }
   if (!customer && !staff && metadata.account_type === "staff") {
     const merchantName = String(metadata.merchant_name ?? "").trim();
     staff = await registerStaffAccount(db, {
@@ -67,6 +74,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 export async function requireViewer(): Promise<Viewer> {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
+  // Personal dado de baja: pierde el acceso a todo en la request siguiente.
+  if (viewer.staff && !viewer.staff.active) redirect("/cuenta-desactivada");
   return viewer;
 }
 
@@ -87,5 +96,30 @@ export async function requireStaff(): Promise<Viewer & { staff: StaffContext }> 
 export async function requirePlatformAdmin(): Promise<Viewer & { staff: StaffContext }> {
   const viewer = await requireViewer();
   if (!viewer.staff?.isPlatformAdmin) redirect("/inicio");
+  return viewer as Viewer & { staff: StaffContext };
+}
+
+// Panel admin: cualquier usuario con al menos un permiso admin.* entra; cada
+// sección pide el suyo.
+export function hasAnyAdminPermission(staff: StaffContext | null) {
+  return Boolean(staff?.active && staff.permissions.some((p) => p.startsWith("admin.")));
+}
+
+export async function requireAdminArea(): Promise<Viewer & { staff: StaffContext }> {
+  const viewer = await requireViewer();
+  if (!hasAnyAdminPermission(viewer.staff)) redirect("/inicio");
+  return viewer as Viewer & { staff: StaffContext };
+}
+
+export async function requireStaffPermission(permission: Permission): Promise<Viewer & { staff: StaffContext }> {
+  const viewer = await requireViewer();
+  if (!viewer.staff || !hasPermission(viewer.staff, permission)) redirect("/inicio");
+  return viewer as Viewer & { staff: StaffContext };
+}
+
+// Panel del vendedor: rol vendedor (o admin, que también puede operar en campo).
+export async function requireSellerArea(): Promise<Viewer & { staff: StaffContext }> {
+  const viewer = await requireViewer();
+  if (!viewer.staff || (viewer.staff.platformRole !== "seller" && viewer.staff.platformRole !== "admin")) redirect("/inicio");
   return viewer as Viewer & { staff: StaffContext };
 }

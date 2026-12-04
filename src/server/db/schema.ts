@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -30,6 +31,8 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 // cliente o personal, nunca las dos (lo controla el código al dar de alta).
 // Un cliente que se registró en la caja no tiene auth_user_id hasta que crea su
 // cuenta online con el mismo DNI.
+export const customerStatus = pgEnum("customer_status", ["active", "blocked"]);
+
 export const customers = pgTable(
   "customers",
   {
@@ -47,6 +50,8 @@ export const customers = pgTable(
     // Aceptación de la política de privacidad (Ley 25.326): online la marca el
     // cliente; en caja, el empleado que lo registró (registered_by_staff_id).
     privacyAcceptedAt: timestamp("privacy_accepted_at", { withTimezone: true }),
+    // bloqueado: la caja no le suma puntos ni le canjea (lo decide el admin).
+    status: customerStatus("status").notNull().default("active"),
     registeredByStaffId: uuid("registered_by_staff_id").references((): AnyPgColumn => staffUsers.id),
     createdAt: createdAt(),
   },
@@ -56,13 +61,37 @@ export const customers = pgTable(
   ],
 );
 
-// Usuarios que operan comercios (dueños, empleados) y administradores de plataforma.
+// Rol en la plataforma 1puntomás (no en un comercio): none = dueño o empleado
+// de comercio; seller = vendedor; admin = administrador de plataforma.
+export const platformRole = pgEnum("platform_role", ["none", "seller", "admin"]);
+
+// Usuarios que operan comercios (dueños, empleados), vendedores y administradores.
+// Nunca se borran: la baja es active = false y conserva todo su historial.
 export const staffUsers = pgTable("staff_users", {
   id: id(),
   authUserId: uuid("auth_user_id").notNull().unique(),
   fullName: text("full_name").notNull(),
   email: text("email").notNull().unique(),
-  isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
+  phone: text("phone"),
+  platformRole: platformRole("platform_role").notNull().default("none"),
+  // Permisos por módulo. Nulo = los del rol (ver domain/permissions.ts).
+  permissions: text("permissions").array(),
+  active: boolean("active").notNull().default(true),
+  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+  deactivatedBy: uuid("deactivated_by").references((): AnyPgColumn => staffUsers.id),
+  createdAt: createdAt(),
+});
+
+// Invitación de un vendedor o administrador: al primer ingreso con ese email
+// (Google o link) se crea su cuenta de personal con ese rol.
+export const staffInvitations = pgTable("staff_invitations", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  fullName: text("full_name").notNull(),
+  phone: text("phone"),
+  platformRole: platformRole("platform_role").notNull(),
+  invitedBy: uuid("invited_by").notNull().references(() => staffUsers.id),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -72,13 +101,55 @@ export const staffUsers = pgTable("staff_users", {
 
 export const merchantStatus = pgEnum("merchant_status", ["active", "suspended"]);
 
-export const merchants = pgTable("merchants", {
+// Ciclo comercial del comercio para 1puntomás. Un prospecto es un comercio
+// "potencial" sin programa, sucursales ni personal; los recibe al activarse.
+// status (arriba) es el operativo: suspendido/baja lo pasan a suspended.
+export const commercialStatus = pgEnum("commercial_status", [
+  "potential",
+  "negotiating",
+  "contracted",
+  "active",
+  "suspended",
+  "terminated",
+]);
+
+export const zones = pgTable("zones", {
   id: id(),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  status: merchantStatus("status").notNull().default("active"),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  active: boolean("active").notNull().default(true),
   createdAt: createdAt(),
 });
+
+export const merchants = pgTable(
+  "merchants",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    status: merchantStatus("status").notNull().default("active"),
+    commercialStatus: commercialStatus("commercial_status").notNull().default("active"),
+    // CUIT, solo dígitos. Opcional, pero es lo que mejor evita duplicados.
+    taxId: text("tax_id").unique(),
+    category: text("category"),
+    address: text("address"),
+    city: text("city"),
+    lat: doublePrecision("lat"),
+    lng: doublePrecision("lng"),
+    zoneId: uuid("zone_id").references(() => zones.id),
+    contactName: text("contact_name"),
+    contactPhone: text("contact_phone"),
+    contactEmail: text("contact_email"),
+    notes: text("notes"),
+    createdByStaffId: uuid("created_by_staff_id").references((): AnyPgColumn => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("merchants_tax_id_format", sql`${t.taxId} is null or ${t.taxId} ~ '^[0-9]{11}$'`),
+    check("merchants_coords", sql`(${t.lat} is null) = (${t.lng} is null)`),
+    index("merchants_commercial_status_idx").on(t.commercialStatus),
+  ],
+);
 
 export const branches = pgTable(
   "branches",
@@ -330,4 +401,225 @@ export const auditLog = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("audit_log_merchant_created_idx").on(t.merchantId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Gestión comercial de 1puntomás (vendedores, visitas, contrataciones)
+// ---------------------------------------------------------------------------
+
+export const sellerZones = pgTable(
+  "seller_zones",
+  {
+    sellerId: uuid("seller_id").notNull().references(() => staffUsers.id),
+    zoneId: uuid("zone_id").notNull().references(() => zones.id),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("seller_zones_unique").on(t.sellerId, t.zoneId)],
+);
+
+// titular: responsable del comercio (uno solo vigente). temporal: reemplazo
+// con fecha de fin; al vencer, el comercio vuelve solo al titular porque el
+// titular nunca se quitó. authorized: permiso explícito del admin, con o sin
+// fin. Nunca se edita ni se borra: reasignar = revocar y crear otra.
+export const assignmentKind = pgEnum("seller_assignment_kind", ["titular", "temporary", "authorized"]);
+
+export const sellerAssignments = pgTable(
+  "seller_assignments",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id").notNull().references(() => merchants.id),
+    sellerId: uuid("seller_id").notNull().references(() => staffUsers.id),
+    kind: assignmentKind("kind").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    reason: text("reason"),
+    createdBy: uuid("created_by").notNull().references(() => staffUsers.id),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: uuid("revoked_by").references(() => staffUsers.id),
+    revokeReason: text("revoke_reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("seller_assignments_one_titular")
+      .on(t.merchantId)
+      .where(sql`${t.kind} = 'titular' and ${t.revokedAt} is null`),
+    index("seller_assignments_seller_idx").on(t.sellerId),
+    index("seller_assignments_merchant_idx").on(t.merchantId),
+    check("seller_assignments_temporary_end", sql`${t.kind} <> 'temporary' or ${t.endsAt} is not null`),
+    check("seller_assignments_titular_end", sql`${t.kind} <> 'titular' or ${t.endsAt} is null`),
+    check("seller_assignments_range", sql`${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
+// Propósito de la visita / tipo de gestión (las dos listas del requerimiento
+// se superponen y se unificaron).
+export const visitPurpose = pgEnum("visit_purpose", [
+  "prospecting",
+  "sale",
+  "maintenance",
+  "advice",
+  "support",
+  "follow_up",
+]);
+
+export const visitStatus = pgEnum("visit_status", ["scheduled", "done", "cancelled"]);
+
+export const visitResult = pgEnum("visit_result", [
+  "successful",
+  "contact_absent",
+  "closed",
+  "cancelled",
+  "rescheduled",
+  "rejected",
+  "contracted",
+]);
+
+export const visits = pgTable(
+  "visits",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id").notNull().references(() => merchants.id),
+    // Vendedor responsable. Se conserva aunque el comercio cambie de vendedor.
+    sellerId: uuid("seller_id").notNull().references(() => staffUsers.id),
+    purpose: visitPurpose("purpose").notNull(),
+    status: visitStatus("status").notNull().default("scheduled"),
+    scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
+    result: visitResult("result"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    notes: text("notes"),
+    // Planificación (lo que se carga al programar) separada del resultado.
+    plannedNotes: text("planned_notes"),
+    rescheduledFromId: uuid("rescheduled_from_id").references((): AnyPgColumn => visits.id),
+    createdBy: uuid("created_by").notNull().references(() => staffUsers.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("visits_merchant_idx").on(t.merchantId, t.createdAt),
+    index("visits_seller_idx").on(t.sellerId, t.scheduledFor),
+    // Realizada: con resultado y fecha. Pendiente: sin resultado. Cancelada:
+    // resultado opcional (cancelled o rescheduled cuando se reprogramó).
+    check("visits_done_result", sql`${t.status} <> 'done' or (${t.result} is not null and ${t.doneAt} is not null)`),
+    check("visits_scheduled_result", sql`${t.status} <> 'scheduled' or ${t.result} is null`),
+    check("visits_scheduled_date", sql`${t.status} <> 'scheduled' or ${t.scheduledFor} is not null`),
+  ],
+);
+
+// Fotos o documentos de una visita, en Supabase Storage (bucket privado).
+export const visitAttachments = pgTable(
+  "visit_attachments",
+  {
+    id: id(),
+    visitId: uuid("visit_id").notNull().references(() => visits.id),
+    storagePath: text("storage_path").notNull().unique(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    uploadedBy: uuid("uploaded_by").notNull().references(() => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("visit_attachments_visit_idx").on(t.visitId)],
+);
+
+export const plans = pgTable(
+  "plans",
+  {
+    id: id(),
+    name: text("name").notNull().unique(),
+    description: text("description"),
+    monthlyPriceCents: integer("monthly_price_cents").notNull(),
+    // Precio por sucursal adicional (0 si no aplica).
+    extraBranchPriceCents: integer("extra_branch_price_cents").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [check("plans_price", sql`${t.monthlyPriceCents} >= 0 and ${t.extraBranchPriceCents} >= 0`)],
+);
+
+export const contractStatus = pgEnum("contract_status", ["pending_validation", "active", "rejected", "terminated"]);
+
+// Contratación. Vendedor y precio quedan copiados al firmar: son la base de las
+// comisiones de una etapa posterior. Cada cambio queda en audit_log.
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id").notNull().references(() => merchants.id),
+    sellerId: uuid("seller_id").notNull().references(() => staffUsers.id),
+    planId: uuid("plan_id").notNull().references(() => plans.id),
+    monthlyPriceCents: integer("monthly_price_cents").notNull(),
+    branchCount: integer("branch_count").notNull().default(1),
+    conditions: text("conditions"),
+    status: contractStatus("status").notNull().default("pending_validation"),
+    signedAt: date("signed_at").notNull(),
+    validatedBy: uuid("validated_by").references(() => staffUsers.id),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endReason: text("end_reason"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").notNull().references(() => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("contracts_seller_idx").on(t.sellerId, t.signedAt),
+    index("contracts_merchant_idx").on(t.merchantId),
+    check("contracts_price", sql`${t.monthlyPriceCents} >= 0 and ${t.branchCount} > 0`),
+  ],
+);
+
+export const incidentStatus = pgEnum("incident_status", ["open", "resolved"]);
+
+// Inconvenientes reportados por un vendedor o el admin sobre un comercio.
+export const merchantIncidents = pgTable(
+  "merchant_incidents",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id").notNull().references(() => merchants.id),
+    description: text("description").notNull(),
+    status: incidentStatus("status").notNull().default("open"),
+    reportedBy: uuid("reported_by").notNull().references(() => staffUsers.id),
+    resolvedBy: uuid("resolved_by").references(() => staffUsers.id),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolution: text("resolution"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("merchant_incidents_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+// Objetivos comerciales por vendedor y período.
+export const sellerGoals = pgTable(
+  "seller_goals",
+  {
+    id: id(),
+    sellerId: uuid("seller_id").notNull().references(() => staffUsers.id),
+    periodStart: date("period_start").notNull(),
+    periodEnd: date("period_end").notNull(),
+    targetContracts: integer("target_contracts").notNull().default(0),
+    targetVisits: integer("target_visits").notNull().default(0),
+    notes: text("notes"),
+    createdBy: uuid("created_by").notNull().references(() => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("seller_goals_unique").on(t.sellerId, t.periodStart, t.periodEnd),
+    check("seller_goals_range", sql`${t.periodEnd} >= ${t.periodStart}`),
+    check("seller_goals_targets", sql`${t.targetContracts} >= 0 and ${t.targetVisits} >= 0`),
+  ],
+);
+
+// Avisos dentro de la app para personal (asignaciones, visitas, reprogramaciones).
+export const staffNotifications = pgTable(
+  "staff_notifications",
+  {
+    id: id(),
+    recipientId: uuid("recipient_id").notNull().references(() => staffUsers.id),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("staff_notifications_recipient_idx").on(t.recipientId, t.createdAt)],
 );

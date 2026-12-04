@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client";
-import { branches, customers, loyaltyPrograms, merchants, staffAssignments, staffUsers } from "../db/schema";
+import { branches, customers, loyaltyPrograms, merchants, staffAssignments, staffInvitations, staffUsers } from "../db/schema";
 import { loadStaffContext } from "../auth/context";
 import { DomainError } from "../domain/errors";
 import { parse } from "../domain/validation";
@@ -73,4 +73,45 @@ export async function registerStaffAccount(db: Db, rawInput: z.input<typeof regi
     });
   });
   return loadStaffContext(db, input.authUserId);
+}
+
+// Primer ingreso de un vendedor o administrador invitado: crea su cuenta de
+// personal con el rol de la invitación. Devuelve null si no hay invitación
+// pendiente para ese email o si la cuenta ya es de cliente.
+export async function acceptStaffInvitation(db: Db, input: { authUserId: string; email: string }) {
+  const email = input.email.trim().toLowerCase();
+  const accepted = await db.transaction(async (tx) => {
+    const [invitation] = await tx
+      .select()
+      .from(staffInvitations)
+      .where(and(eq(staffInvitations.email, email), isNull(staffInvitations.acceptedAt)))
+      .for("update");
+    if (!invitation) return false;
+    const [customer] = await tx.select({ id: customers.id }).from(customers).where(eq(customers.authUserId, input.authUserId));
+    if (customer) return false;
+    const [user] = await tx
+      .insert(staffUsers)
+      .values({
+        authUserId: input.authUserId,
+        email,
+        fullName: invitation.fullName,
+        phone: invitation.phone,
+        platformRole: invitation.platformRole,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!user) return false;
+    await tx.update(staffInvitations).set({ acceptedAt: new Date() }).where(eq(staffInvitations.id, invitation.id));
+    await audit(tx, {
+      merchantId: null,
+      actorType: "staff",
+      actorId: user.id,
+      action: "staff.invitation_accepted",
+      entityType: "staff_user",
+      entityId: user.id,
+      data: { platformRole: invitation.platformRole },
+    });
+    return true;
+  });
+  return accepted ? loadStaffContext(db, input.authUserId) : null;
 }

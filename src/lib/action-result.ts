@@ -20,6 +20,9 @@ const messages: Record<DomainErrorCode, string> = {
   dni_taken: "Ese DNI ya está registrado en otra cuenta.",
   dni_not_registered: "Ese DNI no está registrado. Completa su nombre abajo para darlo de alta.",
   account_type_conflict: "Esta cuenta ya está registrada con otro tipo (cliente o comercio). Usa otro email.",
+  customer_blocked: "La cuenta de este cliente está bloqueada. Consultá con 1puntomás.",
+  duplicate_merchant: "Ese comercio ya está cargado.",
+  seller_inactive: "Ese vendedor está dado de baja.",
 };
 
 // Traduce errores de negocio a mensajes para el usuario; el resto se relanza.

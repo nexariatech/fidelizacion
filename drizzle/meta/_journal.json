@@ -29,6 +29,20 @@
       "when": 1794852547199,
       "tag": "0003_quitar_bono_y_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796403106652,
+      "tag": "0004_modulo_comercial",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796403107368,
+      "tag": "0005_roles_plataforma",
+      "breakpoints": true
     }
   ]
 }
