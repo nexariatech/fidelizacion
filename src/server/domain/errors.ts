@@ -13,7 +13,10 @@ export type DomainErrorCode =
   | "already_cancelled"
   | "dni_taken"
   | "dni_not_registered"
-  | "account_type_conflict";
+  | "account_type_conflict"
+  | "customer_blocked"
+  | "duplicate_merchant"
+  | "seller_inactive";
 
 export class DomainError extends Error {
   constructor(

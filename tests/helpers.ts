@@ -97,8 +97,18 @@ export async function createAuthUser(db: Db, email = `${randomUUID()}@test.local
   return { id, email };
 }
 
+export async function createPlatformUser(db: Db, role: "seller" | "admin", permissions: string[] | null = null) {
+  const authUserId = randomUUID();
+  await db
+    .insert(staffUsers)
+    .values({ authUserId, fullName: role === "admin" ? "Admin" : "Vendedor", email: `${authUserId}@test.local`, platformRole: role, permissions });
+  return (await loadStaffContext(db, authUserId)) as StaffContext;
+}
+
 export async function createPlatformAdmin(db: Db) {
-  const ctx = await createStaff(db, []);
-  await db.update(staffUsers).set({ isPlatformAdmin: true }).where(eq(staffUsers.id, ctx.staffUserId));
-  return { ...ctx, isPlatformAdmin: true };
+  return createPlatformUser(db, "admin");
+}
+
+export async function createSeller(db: Db) {
+  return createPlatformUser(db, "seller");
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db, Tx } from "../db/client";
 import {
   branches,
+  customers,
   loyaltyPrograms,
   merchants,
   pointMovements,
@@ -64,6 +65,9 @@ export async function requestRedemptionAuthorization(
     if (!branch || !branch.active || branch.merchantId !== row.reward.merchantId) {
       throw new DomainError("not_found", "Sucursal no encontrada");
     }
+
+    const [customer] = await tx.select({ status: customers.status }).from(customers).where(eq(customers.id, ctx.customerId));
+    if (customer?.status === "blocked") throw new DomainError("customer_blocked");
 
     const membership = await lockMembership(tx, row.program.id, ctx.customerId);
     if (membership.balance < row.reward.pointsCost) throw new DomainError("insufficient_points");
@@ -156,6 +160,8 @@ export async function redeemWithCode(db: Db, ctx: StaffContext, rawInput: z.inpu
       )
       .returning();
     if (!authorization) throw new DomainError("authorization_invalid");
+    const [customer] = await tx.select({ status: customers.status }).from(customers).where(eq(customers.id, authorization.customerId));
+    if (customer?.status === "blocked") throw new DomainError("customer_blocked");
 
     const [reward] = await tx.select().from(rewards).where(eq(rewards.id, authorization.rewardId));
     if (!reward.active) throw new DomainError("reward_inactive");

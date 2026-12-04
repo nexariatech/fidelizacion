@@ -21,7 +21,7 @@ function isUniqueViolation(error: unknown, constraint: string): boolean {
 }
 
 // Dos altas simultáneas con el mismo DNI o email chocan con el índice único.
-function mapUniqueViolation(error: unknown): never {
+export function mapUniqueViolation(error: unknown): never {
   if (isUniqueViolation(error, "customers_dni_unique")) throw new DomainError("dni_taken");
   if (isUniqueViolation(error, "customers_email_unique")) {
     throw new DomainError("invalid_input", "Ese email ya pertenece a otro cliente.");

@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "../db/client";
 import { branches, customers, loyaltyPrograms, merchants, rewards, staffAssignments, staffUsers } from "../db/schema";
-import { requireOwner, type StaffContext } from "../auth/context";
+import { hasPermission, requireOwner, type StaffContext } from "../auth/context";
 import { findAuthUserIdByEmail } from "../auth/identity";
 import { DomainError } from "../domain/errors";
 import { parse } from "../domain/validation";
@@ -17,7 +17,7 @@ const ruleFields = {
 // La persona debe haberse registrado antes como personal (/registro/comercio);
 // así no hace falta la clave de servicio de Supabase para crear cuentas. Una
 // cuenta de cliente no se convierte en personal.
-async function ensureStaffUser(tx: Tx, email: string) {
+export async function ensureStaffUser(tx: Tx, email: string) {
   const normalized = email.trim().toLowerCase();
   const authUserId = await findAuthUserIdByEmail(tx, normalized);
   if (!authUserId) {
@@ -47,7 +47,7 @@ const createMerchantInput = z.object({
 // Alta de comercio por el administrador de plataforma: comercio, programa,
 // primera sucursal y dueño.
 export async function createMerchant(db: Db, ctx: StaffContext, rawInput: z.input<typeof createMerchantInput>) {
-  if (!ctx.isPlatformAdmin) throw new DomainError("forbidden");
+  if (!hasPermission(ctx, "admin.merchants")) throw new DomainError("forbidden");
   const input = parse(createMerchantInput, rawInput);
 
   return db.transaction(async (tx) => {
