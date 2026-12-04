@@ -180,17 +180,3 @@
     transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r));
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
-  }
-  .burst-dot {
-    display: none;
-  }
-}

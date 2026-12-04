@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 
 // Número que sube desde 0 (o desde el valor anterior) hasta `value`.
-// Con "reducir movimiento" muestra el valor final de una.
 export function CountUp({ value, duration = 900, className }: { value: number; duration?: number; className?: string }) {
   const [shown, setShown] = useState(value);
   const from = useRef(0);
@@ -11,7 +10,7 @@ export function CountUp({ value, duration = 900, className }: { value: number; d
   useEffect(() => {
     const start = from.current;
     from.current = value;
-    if (start === value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (start === value) {
       setShown(value);
       return;
     }
