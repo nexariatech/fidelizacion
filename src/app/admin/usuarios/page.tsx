@@ -102,11 +102,11 @@ export default async function AdminUsers({ searchParams }: { searchParams: Searc
                   {u.permissions && <Badge>permisos a medida</Badge>}
                   {!u.active && <Badge tone="red">Baja {formatDayAr(u.deactivatedAt)}</Badge>}
                   {u.platformRole !== "none" && (
-                    <Link className="text-indigo-700 hover:underline" href={`/admin/vendedores/${u.id}`}>
+                    <Link className="text-brand-700 hover:underline" href={`/admin/vendedores/${u.id}`}>
                       Ficha
                     </Link>
                   )}
-                  <Link className="text-indigo-700 hover:underline" href={`/admin/auditoria?usuario=${u.id}`}>
+                  <Link className="text-brand-700 hover:underline" href={`/admin/auditoria?usuario=${u.id}`}>
                     Actividad
                   </Link>
                 </div>

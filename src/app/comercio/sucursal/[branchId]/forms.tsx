@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { redeemAction, registerCustomerAtCounterAction, registerPurchaseAction } from "@/app/actions/staff";
 import { ActionForm } from "@/components/action-form";
+import { Celebration } from "@/components/motion/celebration";
 import { QrScannerButton } from "@/components/qr-scanner";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import type { ActionState } from "@/lib/action-result";
@@ -84,7 +85,13 @@ export function PurchaseForm({ branchId, askEligible }: { branchId: string; askE
         <Field label="Referencia (opcional)" hint="Número de ticket o factura">
           <Input name="reference" value={reference} onChange={(e) => setReference(e.target.value)} />
         </Field>
-        <FormMessage state={shown} />
+        {shown?.message && shown.points !== undefined ? (
+          <Celebration key={shown.message} points={shown.points}>
+            {shown.message}
+          </Celebration>
+        ) : (
+          <FormMessage state={shown} />
+        )}
         <Button ref={submitRef} type="submit" disabled={pending || askSignUp} className="w-full">
           {pending ? "Registrando…" : "Registrar compra"}
         </Button>
@@ -112,7 +119,7 @@ function QuickSignUpForm({
   }, null);
 
   return (
-    <form action={action} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+    <form action={action} className="animate-enter space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
       <input type="hidden" name="branchId" value={branchId} />
       <input type="hidden" name="dni" value={dni} />
       <p className="text-sm font-semibold text-neutral-800">Cliente nuevo · DNI {formatDni(dni)}</p>
@@ -151,7 +158,13 @@ export function RedeemForm({ branchId }: { branchId: string }) {
           required
         />
       </Field>
-      <FormMessage state={state} />
+      {state?.message && state.points !== undefined ? (
+        <Celebration key={state.message} points={state.points}>
+          {state.message}
+        </Celebration>
+      ) : (
+        <FormMessage state={state} />
+      )}
       <Button type="submit" disabled={pending || code.length !== 6} className="w-full">
         {pending ? "Validando…" : "Validar y canjear"}
       </Button>
@@ -185,7 +198,7 @@ function NewCustomerFields({ autoFocusName = false }: { autoFocusName?: boolean 
         <input type="checkbox" name="acceptPrivacy" required className="mt-1" />
         <span>
           El cliente aceptó la{" "}
-          <a href="/privacidad" target="_blank" className="font-medium text-indigo-700 underline">
+          <a href="/privacidad" target="_blank" className="font-medium text-brand-700 underline">
             política de privacidad
           </a>{" "}
           y que usemos su DNI para registrar sus puntos.

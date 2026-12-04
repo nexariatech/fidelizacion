@@ -49,7 +49,7 @@ export default async function AdminCustomers({ searchParams }: { searchParams: S
           {rows.map((c) => (
             <tr key={c.id}>
               <Td>
-                <Link className="font-medium text-indigo-700 hover:underline" href={`/admin/clientes/${c.id}`}>
+                <Link className="font-medium text-brand-700 hover:underline" href={`/admin/clientes/${c.id}`}>
                   {c.fullName}
                 </Link>
                 {!c.hasAccount && <span className="block text-xs text-neutral-500">Alta en caja, sin cuenta online</span>}

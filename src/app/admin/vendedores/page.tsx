@@ -43,7 +43,7 @@ export default async function AdminSellers({ searchParams }: { searchParams: Sea
           {rows.map((s) => (
             <tr key={s.id} className={s.active ? "" : "text-neutral-400"}>
               <Td>
-                <Link className="font-medium text-indigo-700 hover:underline" href={`/admin/vendedores/${s.id}`}>
+                <Link className="font-medium text-brand-700 hover:underline" href={`/admin/vendedores/${s.id}`}>
                   {s.fullName}
                 </Link>
                 <span className="block text-xs text-neutral-500">

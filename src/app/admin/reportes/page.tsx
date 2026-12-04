@@ -13,7 +13,7 @@ type Search = Promise<{ desde?: string; hasta?: string; vendedor?: string; zona?
 
 function ExportLink({ report, qs }: { report: string; qs: string }) {
   return (
-    <a href={`/admin/exportar/${report}${qs}`} className="text-sm font-medium text-indigo-700 hover:underline">
+    <a href={`/admin/exportar/${report}${qs}`} className="text-sm font-medium text-brand-700 hover:underline">
       CSV
     </a>
   );
@@ -69,7 +69,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Sea
             {r.contractsBySeller.map((x) => (
               <tr key={x.sellerId}>
                 <Td>
-                  <Link className="text-indigo-700 hover:underline" href={`/admin/vendedores/${x.sellerId}`}>
+                  <Link className="text-brand-700 hover:underline" href={`/admin/vendedores/${x.sellerId}`}>
                     {x.sellerName}
                   </Link>
                 </Td>
@@ -132,7 +132,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Sea
             {r.customersByMerchant.map((x) => (
               <tr key={x.merchantId}>
                 <Td>
-                  <Link className="text-indigo-700 hover:underline" href={`/admin/comercios/${x.merchantId}`}>
+                  <Link className="text-brand-700 hover:underline" href={`/admin/comercios/${x.merchantId}`}>
                     {x.merchantName}
                   </Link>
                 </Td>

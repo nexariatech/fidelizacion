@@ -138,7 +138,7 @@ export default async function AdminSellerPage({ params }: { params: Promise<{ se
           {current.map((a) => (
             <tr key={a.id}>
               <Td>
-                <Link className="text-indigo-700 hover:underline" href={`/admin/comercios/${a.merchantId}`}>
+                <Link className="text-brand-700 hover:underline" href={`/admin/comercios/${a.merchantId}`}>
                   {a.merchantName}
                 </Link>
               </Td>
@@ -179,7 +179,7 @@ export default async function AdminSellerPage({ params }: { params: Promise<{ se
             <tr key={v.id}>
               <Td>{formatDateTimeAr(v.doneAt ?? v.scheduledFor)}</Td>
               <Td>
-                <Link className="text-indigo-700 hover:underline" href={`/admin/comercios/${v.merchantId}`}>
+                <Link className="text-brand-700 hover:underline" href={`/admin/comercios/${v.merchantId}`}>
                   {v.merchantName}
                 </Link>
               </Td>

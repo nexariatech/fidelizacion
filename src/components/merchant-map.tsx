@@ -43,7 +43,7 @@ export function MerchantMap({ markers, height = 420, showMe = false }: { markers
         const popup = `<strong>${escape(m.name)}</strong>${m.subtitle ? `<br/>${escape(m.subtitle)}` : ""}${
           m.href ? `<br/><a href="${escape(m.href)}">Abrir ficha</a>` : ""
         }<br/><a target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}">Cómo llegar</a>`;
-        L.circleMarker([m.lat, m.lng], { radius: 9, color: "#fff", weight: 2, fillColor: m.color ?? "#4f46e5", fillOpacity: 0.95 })
+        L.circleMarker([m.lat, m.lng], { radius: 9, color: "#fff", weight: 2, fillColor: m.color ?? "#C2380F", fillOpacity: 0.95 })
           .bindPopup(popup)
           .addTo(map);
       }

@@ -34,7 +34,7 @@ export default async function AdminContracts({ searchParams }: { searchParams: S
   return (
     <>
       <h1 className="text-2xl font-semibold">Contrataciones</h1>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="En el filtro" value={stats.total} />
         <Stat label="Comercios" value={stats.merchants} />
         <Stat label="Pendientes" value={stats.pending} href="/admin/contrataciones?estado=pending_validation" />
@@ -61,7 +61,7 @@ export default async function AdminContracts({ searchParams }: { searchParams: S
             return (
               <li key={c.id} className="space-y-2 py-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link className="font-medium text-indigo-700 hover:underline" href={`/admin/comercios/${c.merchantId}`}>
+                  <Link className="font-medium text-brand-700 hover:underline" href={`/admin/comercios/${c.merchantId}`}>
                     {c.merchantName}
                   </Link>
                   <ContractStatus value={c.status} />

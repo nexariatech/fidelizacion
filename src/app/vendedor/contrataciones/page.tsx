@@ -22,7 +22,7 @@ export default async function SellerContracts({ searchParams }: { searchParams: 
   return (
     <>
       <h1 className="text-2xl font-semibold">Mis contrataciones</h1>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Comercios incorporados" value={totals.merchants} />
         <Stat label="Pendientes de validación" value={totals.pending} />
         <Stat label="Activas" value={totals.active} />
@@ -52,7 +52,7 @@ export default async function SellerContracts({ searchParams }: { searchParams: 
           {rows.map((c) => (
             <tr key={c.id}>
               <Td>
-                <Link className="text-indigo-700 hover:underline" href={`/vendedor/comercios/${c.merchantId}`}>
+                <Link className="text-brand-700 hover:underline" href={`/vendedor/comercios/${c.merchantId}`}>
                   {c.merchantName}
                 </Link>
               </Td>

@@ -14,7 +14,7 @@ export default function SignUpPage() {
         <MagicLinkForm next="/alta" />
         <p className="text-center text-sm text-neutral-600">
           ¿Tienes un comercio o trabajas en uno?{" "}
-          <Link href="/registro/comercio" className="font-medium text-indigo-700">
+          <Link href="/registro/comercio" className="font-medium text-brand-700">
             Regístrate como comercio
           </Link>
         </p>

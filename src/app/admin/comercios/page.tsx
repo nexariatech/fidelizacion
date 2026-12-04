@@ -92,7 +92,7 @@ export default async function AdminMerchants({ searchParams }: { searchParams: S
             {rows.map((r) => (
               <tr key={r.id}>
                 <Td>
-                  <Link className="font-medium text-indigo-700 hover:underline" href={`/admin/comercios/${r.id}`}>
+                  <Link className="font-medium text-brand-700 hover:underline" href={`/admin/comercios/${r.id}`}>
                     {r.name}
                   </Link>
                   <span className="block text-xs text-neutral-500">{[r.address, r.city].filter(Boolean).join(", ")}</span>

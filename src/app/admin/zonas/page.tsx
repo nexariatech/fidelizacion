@@ -22,7 +22,7 @@ export default async function AdminZones() {
                 {z.description && <span className="block text-xs text-neutral-500">{z.description}</span>}
               </Td>
               <Td>
-                <Link className="text-indigo-700 hover:underline" href={`/admin/comercios?zona=${z.id}`}>
+                <Link className="text-brand-700 hover:underline" href={`/admin/comercios?zona=${z.id}`}>
                   {z.merchants}
                 </Link>
               </Td>

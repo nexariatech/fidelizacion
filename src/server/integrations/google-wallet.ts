@@ -47,7 +47,7 @@ export function loyaltyClass(cfg: GoogleWalletConfig, card: Pick<WalletCard, "me
       sourceUri: { uri: process.env.GOOGLE_WALLET_LOGO_URL ?? `${cfg.origin}/wallet-logo.png` },
       contentDescription: { defaultValue: { language: "es", value: card.merchantName } },
     },
-    hexBackgroundColor: "#4f46e5",
+    hexBackgroundColor: "#FF5B2E",
     reviewStatus: "UNDER_REVIEW",
   };
 }

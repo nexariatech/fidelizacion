@@ -39,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
           <p className="mt-4 text-center">
             ¿Tienes un comercio?{" "}
-            <Link href="/registro/comercio" className="font-medium text-indigo-700">
+            <Link href="/registro/comercio" className="font-medium text-brand-700">
               Regístralo
             </Link>
           </p>
