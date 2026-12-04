@@ -1,5 +1,4 @@
 import { aliasedTable, and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { DbOrTx } from "../../db/client";
 import {
   auditLog,
@@ -398,9 +397,9 @@ export async function listMerchantsAdmin(db: DbOrTx, filters: MerchantFilters = 
       sellerId: sellers.id,
       sellerName: sellers.fullName,
       createdAt: merchants.createdAt,
-      customers: sql<number>`(select count(*)::int from ${programMemberships} pm where pm.merchant_id = ${merchants.id})`,
-      lastVisitAt: sql<Date | null>`(select max(v.done_at) from ${visits} v where v.merchant_id = ${merchants.id} and v.status = 'done')`,
-      openIncidents: sql<number>`(select count(*)::int from ${merchantIncidents} i where i.merchant_id = ${merchants.id} and i.status = 'open')`,
+      customers: sql<number>`(select count(*)::int from ${programMemberships} pm where pm.merchant_id = "merchants"."id")`,
+      lastVisitAt: sql<Date | null>`(select max(v.done_at) from ${visits} v where v.merchant_id = "merchants"."id" and v.status = 'done')`,
+      openIncidents: sql<number>`(select count(*)::int from ${merchantIncidents} i where i.merchant_id = "merchants"."id" and i.status = 'open')`,
     })
     .from(merchants)
     .leftJoin(zones, eq(zones.id, merchants.zoneId))
@@ -442,8 +441,8 @@ export async function listZones(db: DbOrTx) {
       name: zones.name,
       description: zones.description,
       active: zones.active,
-      merchants: sql<number>`(select count(*)::int from ${merchants} m where m.zone_id = ${zones.id})`,
-      sellers: sql<string[]>`coalesce((select array_agg(s.full_name order by s.full_name) from ${sellerZones} sz join ${staffUsers} s on s.id = sz.seller_id where sz.zone_id = ${zones.id}), '{}')`,
+      merchants: sql<number>`(select count(*)::int from ${merchants} m where m.zone_id = "zones"."id")`,
+      sellers: sql<string[]>`coalesce((select array_agg(s.full_name order by s.full_name) from ${sellerZones} sz join ${staffUsers} s on s.id = sz.seller_id where sz.zone_id = "zones"."id"), '{}')`,
     })
     .from(zones)
     .orderBy(zones.name);
@@ -471,12 +470,12 @@ export async function listSellers(db: DbOrTx, period: Period) {
       platformRole: staffUsers.platformRole,
       active: staffUsers.active,
       deactivatedAt: staffUsers.deactivatedAt,
-      portfolio: sql<number>`(select count(*)::int from ${sellerAssignments} sa where sa.seller_id = ${staffUsers.id} and sa.kind = 'titular' and sa.revoked_at is null)`,
-      temporary: sql<number>`(select count(*)::int from ${sellerAssignments} sa where sa.seller_id = ${staffUsers.id} and sa.kind <> 'titular' and sa.revoked_at is null and (sa.ends_at is null or sa.ends_at > now()))`,
-      visitsDone: sql<number>`(select count(*)::int from ${visits} v where v.seller_id = ${staffUsers.id} and v.status = 'done' and v.done_at >= ${period.from.toISOString()} and v.done_at < ${period.to.toISOString()})`,
-      visitsPending: sql<number>`(select count(*)::int from ${visits} v where v.seller_id = ${staffUsers.id} and v.status = 'scheduled')`,
-      contracts: sql<number>`(select count(*)::int from ${contracts} c where c.seller_id = ${staffUsers.id} and c.status <> 'rejected' and c.signed_at between ${period.fromDate} and ${period.toDate})`,
-      zones: sql<string[]>`coalesce((select array_agg(z.name order by z.name) from ${sellerZones} sz join ${zones} z on z.id = sz.zone_id where sz.seller_id = ${staffUsers.id}), '{}')`,
+      portfolio: sql<number>`(select count(*)::int from ${sellerAssignments} sa where sa.seller_id = "staff_users"."id" and sa.kind = 'titular' and sa.revoked_at is null)`,
+      temporary: sql<number>`(select count(*)::int from ${sellerAssignments} sa where sa.seller_id = "staff_users"."id" and sa.kind <> 'titular' and sa.revoked_at is null and (sa.ends_at is null or sa.ends_at > now()))`,
+      visitsDone: sql<number>`(select count(*)::int from ${visits} v where v.seller_id = "staff_users"."id" and v.status = 'done' and v.done_at >= ${period.from.toISOString()} and v.done_at < ${period.to.toISOString()})`,
+      visitsPending: sql<number>`(select count(*)::int from ${visits} v where v.seller_id = "staff_users"."id" and v.status = 'scheduled')`,
+      contracts: sql<number>`(select count(*)::int from ${contracts} c where c.seller_id = "staff_users"."id" and c.status <> 'rejected' and c.signed_at between ${period.fromDate} and ${period.toDate})`,
+      zones: sql<string[]>`coalesce((select array_agg(z.name order by z.name) from ${sellerZones} sz join ${zones} z on z.id = sz.zone_id where sz.seller_id = "staff_users"."id"), '{}')`,
     })
     .from(staffUsers)
     .where(inArray(staffUsers.platformRole, ["seller", "admin"]))
@@ -527,7 +526,7 @@ export async function listStaffUsers(db: DbOrTx, filters: { q?: string; role?: s
       active: staffUsers.active,
       deactivatedAt: staffUsers.deactivatedAt,
       createdAt: staffUsers.createdAt,
-      merchants: sql<string[]>`coalesce((select array_agg(distinct m.name) from staff_assignments a join ${merchants} m on m.id = a.merchant_id where a.staff_user_id = ${staffUsers.id}), '{}')`,
+      merchants: sql<string[]>`coalesce((select array_agg(distinct m.name) from staff_assignments a join merchants m on m.id = a.merchant_id where a.staff_user_id = "staff_users"."id"), '{}')`,
     })
     .from(staffUsers)
     .where(
@@ -564,7 +563,7 @@ export async function listCustomers(db: DbOrTx, filters: { q?: string; status?: 
       status: customers.status,
       hasAccount: sql<boolean>`${customers.authUserId} is not null`,
       createdAt: customers.createdAt,
-      merchants: sql<number>`(select count(*)::int from ${programMemberships} pm where pm.customer_id = ${customers.id})`,
+      merchants: sql<number>`(select count(*)::int from ${programMemberships} pm where pm.customer_id = "customers"."id")`,
     })
     .from(customers)
     .where(
@@ -579,7 +578,7 @@ export async function listCustomers(db: DbOrTx, filters: { q?: string; status?: 
           : undefined,
         filters.status ? sql`${customers.status}::text = ${filters.status}` : undefined,
         filters.merchantId
-          ? sql`exists (select 1 from ${programMemberships} pm where pm.customer_id = ${customers.id} and pm.merchant_id = ${filters.merchantId})`
+          ? sql`exists (select 1 from ${programMemberships} pm where pm.customer_id = "customers"."id" and pm.merchant_id = ${filters.merchantId})`
           : undefined,
       ),
     )
@@ -708,7 +707,7 @@ export async function auditFor(db: DbOrTx, filters: AuditFilters, limit = 300) {
 
 export type DashboardFilters = { period: Period; sellerId?: string; zoneId?: string };
 
-function merchantScope(filters: { sellerId?: string; zoneId?: string }, merchantIdColumn: SQL | AnyPgColumn = merchants.id): SQL | undefined {
+function merchantScope(filters: { sellerId?: string; zoneId?: string }, merchantIdColumn: SQL = sql`"merchants"."id"`): SQL | undefined {
   const parts: SQL[] = [];
   if (filters.sellerId) {
     parts.push(
@@ -739,7 +738,7 @@ export async function dashboard(db: DbOrTx, filters: DashboardFilters) {
     .from(customers)
     .where(
       filters.sellerId || filters.zoneId
-        ? sql`exists (select 1 from ${programMemberships} pm where pm.customer_id = ${customers.id} and ${merchantScope(filters, sql`pm.merchant_id`)})`
+        ? sql`exists (select 1 from ${programMemberships} pm where pm.customer_id = "customers"."id" and ${merchantScope(filters, sql`pm.merchant_id`)})`
         : undefined,
     );
   const [activeSellers] = await db
@@ -747,7 +746,7 @@ export async function dashboard(db: DbOrTx, filters: DashboardFilters) {
     .from(staffUsers)
     .where(and(eq(staffUsers.platformRole, "seller"), eq(staffUsers.active, true)));
   const visitSellerFilter = filters.sellerId ? eq(visits.sellerId, filters.sellerId) : undefined;
-  const visitZoneFilter = filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, visits.merchantId) : undefined;
+  const visitZoneFilter = filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, sql`"visits"."merchant_id"`) : undefined;
   const [visitStats] = await db
     .select({
       done: sql<number>`count(*) filter (where ${visits.status} = 'done' and ${visits.doneAt} >= ${period.from.toISOString()} and ${visits.doneAt} < ${period.to.toISOString()})::int`,
@@ -760,7 +759,7 @@ export async function dashboard(db: DbOrTx, filters: DashboardFilters) {
     .from(visits)
     .where(and(visitSellerFilter, visitZoneFilter));
   const contractSellerFilter = filters.sellerId ? eq(contracts.sellerId, filters.sellerId) : undefined;
-  const contractZoneFilter = filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, contracts.merchantId) : undefined;
+  const contractZoneFilter = filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, sql`"contracts"."merchant_id"`) : undefined;
   const [contractTotals] = await db
     .select({
       signed: sql<number>`count(*) filter (where ${contracts.status} <> 'rejected' and ${contracts.signedAt} between ${period.fromDate} and ${period.toDate})::int`,
@@ -806,7 +805,7 @@ export async function reports(db: DbOrTx, filters: DashboardFilters) {
       and(
         sql`${contracts.signedAt} between ${period.fromDate} and ${period.toDate}`,
         filters.sellerId ? eq(contracts.sellerId, filters.sellerId) : undefined,
-        filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, contracts.merchantId) : undefined,
+        filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, sql`"contracts"."merchant_id"`) : undefined,
       ),
     )
     .groupBy(sql`1`)
@@ -825,7 +824,7 @@ export async function reports(db: DbOrTx, filters: DashboardFilters) {
     .where(
       and(
         sql`${contracts.signedAt} between ${period.fromDate} and ${period.toDate}`,
-        filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, contracts.merchantId) : undefined,
+        filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, sql`"contracts"."merchant_id"`) : undefined,
       ),
     )
     .groupBy(staffUsers.id)
@@ -847,7 +846,7 @@ export async function reports(db: DbOrTx, filters: DashboardFilters) {
         gte(visits.doneAt, period.from),
         lt(visits.doneAt, period.to),
         filters.sellerId ? eq(visits.sellerId, filters.sellerId) : undefined,
-        filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, visits.merchantId) : undefined,
+        filters.zoneId ? merchantScope({ zoneId: filters.zoneId }, sql`"visits"."merchant_id"`) : undefined,
       ),
     )
     .groupBy(staffUsers.id)
@@ -885,7 +884,7 @@ export async function reports(db: DbOrTx, filters: DashboardFilters) {
       and(
         gte(programMemberships.createdAt, period.from),
         lt(programMemberships.createdAt, period.to),
-        merchantScope(filters, programMemberships.merchantId),
+        merchantScope(filters, sql`"program_memberships"."merchant_id"`),
       ),
     )
     .groupBy(sql`1`)

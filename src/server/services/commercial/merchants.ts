@@ -83,7 +83,7 @@ export async function findDuplicateMerchants(
       name: merchants.name,
       taxId: merchants.taxId,
       contactPhone: merchants.contactPhone,
-      mine: sql<boolean>`exists (select 1 from ${sellerAssignments} sa where sa.merchant_id = ${merchants.id} and sa.seller_id = ${ctx.staffUserId} and sa.revoked_at is null)`,
+      mine: sql<boolean>`exists (select 1 from ${sellerAssignments} sa where sa.merchant_id = "merchants"."id" and sa.seller_id = ${ctx.staffUserId} and sa.revoked_at is null)`,
     })
     .from(merchants)
     .where(and(or(...conditions), exceptId ? ne(merchants.id, exceptId) : undefined))

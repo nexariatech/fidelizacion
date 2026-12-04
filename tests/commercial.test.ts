@@ -2,14 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { auditLog, merchants, plans, sellerAssignments, staffInvitations, staffNotifications, staffUsers, visits } from "@/server/db/schema";
+import { auditLog, merchants, plans, zones, sellerAssignments, staffInvitations, staffNotifications, staffUsers, visits } from "@/server/db/schema";
 import { loadStaffContext, type StaffContext } from "@/server/auth/context";
 import { merchantAccess } from "@/server/services/commercial/access";
 import { grantAccess, makeTemporaryDefinitive, assignTitular, reassignPortfolio } from "@/server/services/commercial/assignments";
 import { createContract, terminateContract, validateContract } from "@/server/services/commercial/contracts";
 import { setCustomerStatus } from "@/server/services/commercial/customer-admin";
 import { activateMerchant, createProspect, setCommercialStatus, updateMerchantInfo } from "@/server/services/commercial/merchants";
-import { dashboard, merchantDetail, sellerHome, sellerPortfolio } from "@/server/services/commercial/queries";
+import { dashboard, listSellers, listStaffUsers, merchantDetail, sellerHome, sellerPortfolio } from "@/server/services/commercial/queries";
 import { parsePeriod } from "@/server/services/commercial/period";
 import { deactivateStaffUser, inviteStaff, updateStaffUser } from "@/server/services/commercial/users";
 import { cancelVisit, recordVisit, rescheduleVisit, scheduleVisit } from "@/server/services/commercial/visits";
@@ -254,6 +254,32 @@ describe("contrataciones", () => {
     expect(d.contracts.signed).toBe(1);
     expect(d.visits.visitedMerchants).toBe(1);
     expect(d.conversion).toBe(1);
+  });
+});
+
+describe("filtros del tablero y listados", () => {
+  it("filtra por vendedor y por zona, y cuenta la cartera de cada vendedor", async () => {
+    const a = await createSeller(db);
+    const b = await createSeller(db);
+    const [zone] = await db.insert(zones).values({ name: `Zona ${randomUUID()}` }).returning();
+    await createProspect(db, a, prospect());
+    await createProspect(db, a, prospect());
+    const mb = await createProspect(db, b, prospect());
+    await db.update(merchants).set({ zoneId: zone.id }).where(eq(merchants.id, mb.id));
+    await recordVisit(db, b, { merchantId: mb.id, purpose: "sale", result: "successful" });
+
+    const byA = await dashboard(db, { period: parsePeriod(), sellerId: a.staffUserId });
+    expect(byA.merchants.total).toBe(2);
+    expect(byA.visits.done).toBe(0);
+    const byZone = await dashboard(db, { period: parsePeriod(), zoneId: zone.id });
+    expect(byZone.merchants.total).toBe(1);
+    expect(byZone.visits.done).toBe(1);
+
+    const sellers = await listSellers(db, parsePeriod());
+    expect(sellers.find((r) => r.id === a.staffUserId)?.portfolio).toBe(2);
+    expect(sellers.find((r) => r.id === b.staffUserId)?.visitsDone).toBe(1);
+    const { users } = await listStaffUsers(db);
+    expect(users.some((u) => u.id === a.staffUserId)).toBe(true);
   });
 });
 
