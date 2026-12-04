@@ -53,6 +53,7 @@ export async function registerPurchaseAction(_: ActionState, formData: FormData)
     if (!r.replayed) after(() => notifyPointsEarned(getDb(), r.purchase.id));
     return {
       message: `Compra de ${formatMoney(r.purchase.amountCents)} para ${r.customerName}: +${r.purchase.pointsAwarded} pts. Saldo: ${r.balance} pts.`,
+      points: r.purchase.pointsAwarded,
     };
   } catch (error) {
     return toActionError(error);
@@ -85,7 +86,10 @@ export async function redeemAction(_: ActionState, formData: FormData): Promise<
     const r = await redeemWithCode(getDb(), staff, { branchId, code: text(formData, "code") });
     revalidatePath(`/comercio/sucursal/${branchId}`);
     after(() => syncWalletBalance(r.redemption.membershipId, r.balance));
-    return { message: `Canje aprobado: entregar "${r.reward.name}" (−${r.reward.pointsCost} pts). Saldo: ${r.balance} pts.` };
+    return {
+      message: `Canje aprobado: entregar "${r.reward.name}" (−${r.reward.pointsCost} pts). Saldo: ${r.balance} pts.`,
+      points: -r.reward.pointsCost,
+    };
   } catch (error) {
     return toActionError(error);
   }

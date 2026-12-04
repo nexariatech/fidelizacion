@@ -117,7 +117,7 @@ export default async function AdminVisits({ searchParams }: { searchParams: Sear
                 {v.status === "scheduled" && v.scheduledFor && v.scheduledFor < new Date() && <span className="block text-xs text-red-600">vencida</span>}
               </Td>
               <Td>
-                <Link className="text-indigo-700 hover:underline" href={`/admin/comercios/${v.merchantId}`}>
+                <Link className="text-brand-700 hover:underline" href={`/admin/comercios/${v.merchantId}`}>
                   {v.merchantName}
                 </Link>
               </Td>

@@ -22,7 +22,7 @@ export default function StaffSignUpPage() {
           ).map(([value, label]) => (
             <label
               key={value}
-              className={`cursor-pointer rounded-lg border p-2 text-center ${role === value ? "border-indigo-600 bg-indigo-50 font-medium" : "border-neutral-300"}`}
+              className={`cursor-pointer rounded-lg border p-2 text-center ${role === value ? "border-brand-600 bg-brand-50 font-medium" : "border-neutral-300"}`}
             >
               <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} className="sr-only" />
               {label}
@@ -59,7 +59,7 @@ export default function StaffSignUpPage() {
       </form>
       <p className="mt-4 text-center text-sm text-neutral-600">
         ¿Ya tienes cuenta?{" "}
-        <Link href="/login" className="font-medium text-indigo-700">
+        <Link href="/login" className="font-medium text-brand-700">
           Inicia sesión
         </Link>
       </p>

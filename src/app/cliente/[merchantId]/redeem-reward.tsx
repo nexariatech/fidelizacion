@@ -5,6 +5,9 @@ import { useEffect, useState, useTransition } from "react";
 import { requestAuthorizationAction } from "@/app/actions/customer";
 import { Button, Select } from "@/components/ui";
 
+// Igual que AUTHORIZATION_TTL_SECONDS del servidor.
+const TTL_SECONDS = 120;
+
 type Props = { rewardId: string; branches: { id: string; name: string }[] };
 
 export function RedeemReward({ rewardId, branches }: Props) {
@@ -38,11 +41,17 @@ export function RedeemReward({ rewardId, branches }: Props) {
 
   if (auth && secondsLeft > 0) {
     return (
-      <div className="mt-4 space-y-2 rounded-lg bg-indigo-50 p-4 text-center">
-        <p className="text-sm text-neutral-700">Muestra este código en la caja</p>
+      <div className="mt-4 animate-pop space-y-3 rounded-2xl border-2 border-tinta bg-white p-4 text-center">
+        <p className="text-sm font-medium text-neutral-700">Muestra este código en la caja</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={auth.qr} alt="QR de canje" className="mx-auto h-40 w-40" />
-        <p className="font-mono text-4xl font-bold tracking-widest text-indigo-800">{auth.code}</p>
+        <img src={auth.qr} alt="QR de canje" className="mx-auto h-44 w-44" />
+        <p className="font-num text-5xl tracking-[0.2em]">{auth.code}</p>
+        <div className="h-2 overflow-hidden rounded-full bg-neutral-100" aria-hidden="true">
+          <div
+            className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${secondsLeft <= 20 ? "bg-red-600" : "bg-brand-500"}`}
+            style={{ width: `${(secondsLeft / TTL_SECONDS) * 100}%` }}
+          />
+        </div>
         <p className="text-sm text-neutral-600">Vence en {secondsLeft} s · un solo uso</p>
       </div>
     );

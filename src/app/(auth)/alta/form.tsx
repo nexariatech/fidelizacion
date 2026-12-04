@@ -20,7 +20,7 @@ export function RegisterCustomerForm({ next, defaultName }: { next: string; defa
         <input type="checkbox" name="acceptPrivacy" required className="mt-1" />
         <span>
           Acepto que los comercios adheridos usen mi DNI para identificarme y registrar mis puntos, según la{" "}
-          <Link href="/privacidad" target="_blank" className="font-medium text-indigo-700 underline">
+          <Link href="/privacidad" target="_blank" className="font-medium text-brand-700 underline">
             política de privacidad
           </Link>
           .

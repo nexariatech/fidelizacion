@@ -41,7 +41,7 @@ export function LocationField({ defaultLat, defaultLng }: { defaultLat?: number 
       if (!map || !point) return;
       const L = (await import("leaflet")).default;
       markerRef.current?.remove();
-      markerRef.current = L.circleMarker(point, { radius: 9, color: "#fff", weight: 2, fillColor: "#4f46e5", fillOpacity: 1 }).addTo(map);
+      markerRef.current = L.circleMarker(point, { radius: 9, color: "#fff", weight: 2, fillColor: "#C2380F", fillOpacity: 1 }).addTo(map);
       map.setView(point, Math.max(map.getZoom(), 16));
     })();
   }, [point, open]);

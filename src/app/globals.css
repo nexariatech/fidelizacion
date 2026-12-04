@@ -1,10 +1,196 @@
 @import "tailwindcss";
 
+/* 1puntomás: mismos colores y tipografías que la landing (1puntomas.lat).
+   Naranja #FF5B2E es la marca; para botones y textos se usa el naranja fuerte
+   #C2380F (contraste AA con blanco). Lima #C8F051 solo marca puntos ganados. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-body {
-  @apply bg-neutral-50 text-neutral-900 font-sans;
+@theme {
+  --color-brand-50: #fff4ef;
+  --color-brand-100: #ffe6db;
+  --color-brand-200: #ffcdb8;
+  --color-brand-300: #ffaa8a;
+  --color-brand-400: #ff7a4f;
+  --color-brand-500: #ff5b2e;
+  --color-brand-600: #c2380f;
+  --color-brand-700: #a9300c;
+  --color-brand-800: #82250a;
+  --color-brand-900: #5c1a07;
+
+  --color-lima: #c8f051;
+  --color-lima-soft: #effbc8;
+  --color-tinta: #1a1410;
+
+  /* Neutros cálidos (los de la landing) en lugar del gris frío de Tailwind. */
+  --color-neutral-50: #fbf8f5;
+  --color-neutral-100: #f4eee9;
+  --color-neutral-200: #e9e1da;
+  --color-neutral-300: #d6ccc3;
+  --color-neutral-400: #a39890;
+  --color-neutral-500: #73695f;
+  --color-neutral-600: #5c534d;
+  --color-neutral-700: #463e38;
+  --color-neutral-800: #2e2621;
+  --color-neutral-900: #1a1410;
+
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-enter: enter 0.45s var(--ease-out-soft) both;
+  --animate-pop: pop 0.5s var(--ease-spring) both;
+  --animate-grow-x: grow-x 0.9s var(--ease-out-soft) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-neutral-50 font-sans text-neutral-900 antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    font-weight: 800;
+  }
+  h2,
+  h3 {
+    font-weight: 700;
+  }
+  ::selection {
+    background: var(--color-lima);
+    color: var(--color-tinta);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  details > summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.45em;
+    height: 0.45em;
+    margin-right: 0.55em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-0.15em) rotate(-45deg);
+    transition: transform 0.25s var(--ease-out-soft);
+  }
+  details[open] > summary::before {
+    transform: translateY(-0.25em) rotate(45deg);
+  }
+  details[open] > summary ~ * {
+    animation: var(--animate-enter);
+  }
+}
+
+@utility font-num {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Las tarjetas de un mismo grupo entran en cascada. */
+@utility stagger {
+  & > * {
+    animation: var(--animate-enter);
+  }
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 200ms;
+  }
+  & > :nth-child(n + 7) {
+    animation-delay: 240ms;
+  }
+}
+
+/* Confeti de la caja al sumar puntos. */
+.burst-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: burst 0.9s var(--ease-out-soft) forwards;
+}
+@keyframes burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .burst-dot {
+    display: none;
+  }
 }

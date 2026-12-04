@@ -78,7 +78,7 @@ export function MerchantFile({
               <dd>
                 {m.contactPhone ? (
                   <span className="flex flex-wrap gap-3">
-                    <a className="text-indigo-700 hover:underline" href={`tel:${m.contactPhone}`}>
+                    <a className="text-brand-700 hover:underline" href={`tel:${m.contactPhone}`}>
                       {m.contactPhone}
                     </a>
                     <a className="text-green-700 hover:underline" target="_blank" rel="noreferrer" href={`https://wa.me/${m.contactPhone.replace(/\D/g, "")}`}>
@@ -92,7 +92,7 @@ export function MerchantFile({
             </div>
             <div>
               <dt className="text-neutral-500">Email</dt>
-              <dd>{m.contactEmail ? <a className="text-indigo-700 hover:underline" href={`mailto:${m.contactEmail}`}>{m.contactEmail}</a> : "—"}</dd>
+              <dd>{m.contactEmail ? <a className="text-brand-700 hover:underline" href={`mailto:${m.contactEmail}`}>{m.contactEmail}</a> : "—"}</dd>
             </div>
             {m.taxId && (
               <div>
@@ -140,7 +140,7 @@ export function MerchantFile({
               <dd>
                 {detail.customerCount}
                 {isAdmin && detail.customerCount > 0 && (
-                  <Link className="ml-2 text-indigo-700 hover:underline" href={`/admin/clientes?comercio=${m.id}`}>
+                  <Link className="ml-2 text-brand-700 hover:underline" href={`/admin/clientes?comercio=${m.id}`}>
                     Ver
                   </Link>
                 )}
@@ -156,13 +156,13 @@ export function MerchantFile({
           {m.lat != null && m.lng != null ? (
             <div className="space-y-2">
               <MerchantMap height={180} markers={[{ id: m.id, name: m.name, lat: m.lat, lng: m.lng }]} />
-              <a className="text-sm text-indigo-700 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`}>
+              <a className="text-sm text-brand-700 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`}>
                 Cómo llegar
               </a>
             </div>
           ) : m.address ? (
             <a
-              className="text-sm text-indigo-700 hover:underline"
+              className="text-sm text-brand-700 hover:underline"
               target="_blank"
               rel="noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([m.address, m.city].filter(Boolean).join(", "))}`}
@@ -328,7 +328,7 @@ export function MerchantFile({
                   <ul className="flex flex-wrap gap-2">
                     {v.attachments.map((a) => (
                       <li key={a.id}>
-                        <a href={`/archivos/visitas/${a.id}`} target="_blank" className="rounded bg-neutral-100 px-2 py-1 text-xs text-indigo-700 hover:underline">
+                        <a href={`/archivos/visitas/${a.id}`} target="_blank" className="rounded bg-neutral-100 px-2 py-1 text-xs text-brand-700 hover:underline">
                           {a.mimeType.startsWith("image/") ? "📷" : "📄"} {a.fileName}
                         </a>
                       </li>

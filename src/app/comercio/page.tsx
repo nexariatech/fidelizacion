@@ -32,7 +32,7 @@ export default async function StaffHome() {
           <ul className="divide-y divide-neutral-100">
             {branches.map((b) => (
               <li key={b.branchId}>
-                <Link href={`/comercio/sucursal/${b.branchId}`} className="block py-3 hover:text-indigo-700">
+                <Link href={`/comercio/sucursal/${b.branchId}`} className="block py-3 hover:text-brand-700">
                   <span className="font-medium">{b.branchName}</span>
                   <span className="text-sm text-neutral-500"> · {b.merchantName}</span>
                 </Link>

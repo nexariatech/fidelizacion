@@ -49,7 +49,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: S
       </div>
       <PeriodFilters sp={sp} sellers={sellers} zones={zones} />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Comercios registrados" value={d.merchants.total} hint={`${d.merchants.newInPeriod} nuevos en el período`} href="/admin/comercios" />
         <Stat
           label="Activos / pendientes / inactivos"
@@ -70,7 +70,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: S
           <ul className="space-y-2 text-sm">
             {statusOrder.map((s) => (
               <li key={s}>
-                <Link href={`/admin/comercios?estado=${s}`} className="flex items-center gap-3 hover:text-indigo-700">
+                <Link href={`/admin/comercios?estado=${s}`} className="flex items-center gap-3 hover:text-brand-700">
                   <span className="w-36">{commercialStatusLabels[s].label}</span>
                   <span className="flex-1">
                     <Bar value={d.merchants.byStatus[s] ?? 0} max={Math.max(1, d.merchants.total)} />
@@ -85,7 +85,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: S
             {d.sellers.map((s) => (
               <tr key={s.id} className={s.active ? "" : "text-neutral-400"}>
                 <Td>
-                  <Link className="text-indigo-700 hover:underline" href={`/admin/vendedores/${s.id}`}>
+                  <Link className="text-brand-700 hover:underline" href={`/admin/vendedores/${s.id}`}>
                     {s.fullName}
                   </Link>
                 </Td>

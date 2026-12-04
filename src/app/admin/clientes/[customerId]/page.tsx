@@ -39,7 +39,7 @@ export default async function AdminCustomer({ params }: { params: Promise<{ cust
             {d.memberships.map((m) => (
               <tr key={m.id}>
                 <Td>
-                  <Link className="text-indigo-700 hover:underline" href={`/admin/comercios/${m.merchantId}`}>
+                  <Link className="text-brand-700 hover:underline" href={`/admin/comercios/${m.merchantId}`}>
                     {m.merchantName}
                   </Link>
                 </Td>

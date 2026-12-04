@@ -95,7 +95,7 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
                   {hidden}
                   <input type="hidden" name="rewardId" value={r.id} />
                   <input type="hidden" name="active" value={String(!r.active)} />
-                  <button className="text-xs text-indigo-700 underline">{r.active ? "Desactivar" : "Activar"}</button>
+                  <button className="text-xs text-brand-700 underline">{r.active ? "Desactivar" : "Activar"}</button>
                 </form>
               </li>
             ))}

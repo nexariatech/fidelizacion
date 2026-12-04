@@ -15,7 +15,7 @@ function VisitList({ visits, empty }: { visits: Visit[]; empty: string }) {
     <ul className="divide-y divide-neutral-100">
       {visits.map((v) => (
         <li key={v.id}>
-          <Link href={`/vendedor/comercios/${v.merchantId}`} className="block py-3 hover:text-indigo-700">
+          <Link href={`/vendedor/comercios/${v.merchantId}`} className="block py-3 hover:text-brand-700">
             <span className="font-medium">{v.merchantName}</span>
             <span className="block text-sm text-neutral-500">
               {formatWhen(v.scheduledFor)} · {visitPurposeLabels[v.purpose]}
@@ -37,7 +37,7 @@ export default async function SellerHome() {
         <h1 className="text-2xl font-semibold">Hola, {staff.fullName || fullName}</h1>
         <ButtonLink href="/vendedor/comercios/nuevo">Nuevo comercio</ButtonLink>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Visitas hoy" value={home.today.length} />
         <Stat label="Vencidas" value={home.overdue.length} />
         <Stat label="Mi cartera" value={home.portfolioCount} href="/vendedor/comercios" />
