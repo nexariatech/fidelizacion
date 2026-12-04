@@ -7,12 +7,17 @@ const devTunnels = ["**.devtunnels.ms", "*.trycloudflare.com"];
 const isDev = process.env.NODE_ENV === "development";
 
 const nextConfig: NextConfig = {
-  ...(isDev && {
-    allowedDevOrigins: devTunnels,
-    // VS Code reescribe el header Origin a localhost:3000 y deja el dominio
-    // real en x-forwarded-host; por eso también se permite localhost.
-    experimental: { serverActions: { allowedOrigins: [...devTunnels, "localhost:3000"] } },
-  }),
+  // Fotos de visitas: el navegador las achica antes de subirlas (~300 KB), pero
+  // se deja margen para PDFs. Vercel corta los cuerpos de más de 4,5 MB.
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "4mb",
+      // VS Code reescribe el header Origin a localhost:3000 y deja el dominio
+      // real en x-forwarded-host; por eso también se permite localhost.
+      ...(isDev && { allowedOrigins: [...devTunnels, "localhost:3000"] }),
+    },
+  },
+  ...(isDev && { allowedDevOrigins: devTunnels }),
 };
 
 export default nextConfig;

@@ -329,6 +329,7 @@ export async function listContracts(db: DbOrTx, filters: ContractFilters = {}) {
       merchantName: merchants.name,
       sellerId: contracts.sellerId,
       sellerName: sellers.fullName,
+      planId: contracts.planId,
       planName: plans.name,
       monthlyPriceCents: contracts.monthlyPriceCents,
       branchCount: contracts.branchCount,
