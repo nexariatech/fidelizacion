@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import Script from "next/script";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
-import { sendMagicLink, signIn, signInWithGoogle } from "@/app/actions/auth";
+import { sendMagicLink, signIn, signInWithGoogle, signInWithGoogleIdToken } from "@/app/actions/auth";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 
 function GoogleSubmit() {
@@ -20,12 +21,72 @@ function GoogleSubmit() {
   );
 }
 
+type GoogleIdentity = {
+  initialize(options: { client_id: string; nonce: string; callback: (r: { credential: string }) => void }): void;
+  renderButton(parent: HTMLElement, options: Record<string, unknown>): void;
+};
+declare global {
+  interface Window {
+    google?: { accounts: { id: GoogleIdentity } };
+  }
+}
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
 export function GoogleButton({ next }: { next: string }) {
+  // ponytail: sin client ID queda el flujo OAuth viejo (muestra supabase.co en Google).
+  if (googleClientId) return <GoogleIdentityButton clientId={googleClientId} next={next} />;
   return (
     <form action={signInWithGoogle}>
       <input type="hidden" name="next" value={next} />
       <GoogleSubmit />
     </form>
+  );
+}
+
+function GoogleIdentityButton({ clientId, next }: { clientId: string; next: string }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [scriptReady, setScriptReady] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const google = window.google;
+    const el = container.current;
+    if (!scriptReady || !google || !el) return;
+    let cancelled = false;
+    const nonce = crypto.randomUUID();
+    sha256Hex(nonce).then((hashedNonce) => {
+      if (cancelled) return;
+      google.accounts.id.initialize({
+        client_id: clientId,
+        nonce: hashedNonce,
+        callback: ({ credential }) => startTransition(() => signInWithGoogleIdToken(credential, nonce, next)),
+      });
+      google.accounts.id.renderButton(el, {
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "pill",
+        locale: "es",
+        width: Math.min(400, Math.max(200, el.offsetWidth)),
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scriptReady, clientId, next]);
+
+  return (
+    <div className="space-y-2">
+      <Script src="https://accounts.google.com/gsi/client" onReady={() => setScriptReady(true)} />
+      <div ref={container} className="flex min-h-11 w-full justify-center" />
+      {pending && <p className="text-center text-sm text-neutral-600">Ingresando…</p>}
+    </div>
   );
 }
 
