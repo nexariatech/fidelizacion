@@ -102,7 +102,7 @@ describe("gestión del dueño", () => {
       code: "invalid_input",
     });
     await expect(updateMerchantProfile(db, m.employeeA, { merchantId: m.merchant.id, googleReviewsUrl: url })).rejects.toMatchObject({
-      code: "forbidden",
+      code: "not_found",
     });
     const cleared = await updateMerchantProfile(db, m.owner, { merchantId: m.merchant.id, googleReviewsUrl: null });
     expect(cleared.googleReviewsUrl).toBeNull();
