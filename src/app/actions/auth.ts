@@ -73,6 +73,26 @@ export async function signInWithGoogle(formData: FormData) {
   redirect(data.url);
 }
 
+// Botón de Google renderizado en nuestro dominio: Google le entrega el ID token
+// a la página y nunca redirige a supabase.co, así la pantalla de Google muestra
+// nuestro dominio. `nonce` es el valor crudo; Google recibió su SHA-256.
+const idTokenInput = z.object({ credential: z.string().min(1), nonce: z.string().min(1) });
+
+export async function signInWithGoogleIdToken(credential: string, nonce: string, next: string) {
+  const path = safeNextPath(next);
+  const failed = `/login?error=google&next=${encodeURIComponent(path)}`;
+  const parsed = idTokenInput.safeParse({ credential, nonce });
+  if (!parsed.success) redirect(failed);
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.signInWithIdToken({
+    provider: "google",
+    token: parsed.data.credential,
+    nonce: parsed.data.nonce,
+  });
+  if (error) redirect(failed);
+  redirect(path);
+}
+
 // Alternativa sin Google: un link de acceso por email, sin contraseña.
 export async function sendMagicLink(_: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = z.email().safeParse(formData.get("email"));
