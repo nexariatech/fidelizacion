@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/action-form";
 import { Details } from "@/components/commercial";
 import { Badge, Card, Field, Input, Select } from "@/components/ui";
 import { assignmentKindLabels, commercialStatusLabels } from "@/lib/commercial-labels";
-import { formatDayAr } from "@/lib/format";
+import { formatDayAr, moneyInputProps } from "@/lib/format";
 import type { merchantDetail } from "@/server/services/commercial/queries";
 import { AuditList } from "./audit-list";
 
@@ -154,7 +154,7 @@ export function AdminMerchantPanels({ detail, sellers, history }: { detail: Deta
                     <Input name="pointsPerUnit" type="number" min={1} defaultValue={1} required />
                   </Field>
                   <Field label="Por cada ($)">
-                    <Input name="unitAmount" inputMode="decimal" defaultValue="100" required />
+                    <Input name="unitAmount" {...moneyInputProps} defaultValue="100" required />
                   </Field>
                 </div>
                 <Field label="Calcular sobre">

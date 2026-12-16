@@ -7,6 +7,7 @@ import { Celebration } from "@/components/motion/celebration";
 import { QrScannerButton } from "@/components/qr-scanner";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
 import type { ActionState } from "@/lib/action-result";
+import { moneyInputProps } from "@/lib/format";
 import { formatDni, normalizeDni } from "@/server/domain/dni";
 
 export function PurchaseForm({ branchId, askEligible }: { branchId: string; askEligible: boolean }) {
@@ -68,7 +69,7 @@ export function PurchaseForm({ branchId, askEligible }: { branchId: string; askE
           />
         </Field>
         <Field label="Importe total">
-          <Input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" required />
+          <Input name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} {...moneyInputProps} placeholder="0,00" required />
         </Field>
         {askEligible && (
           <Field label="Importe que suma puntos" hint="El programa calcula puntos sobre este importe">
@@ -76,7 +77,7 @@ export function PurchaseForm({ branchId, askEligible }: { branchId: string; askE
               name="eligibleAmount"
               value={eligibleAmount}
               onChange={(e) => setEligibleAmount(e.target.value)}
-              inputMode="decimal"
+              {...moneyInputProps}
               placeholder="0,00"
               required
             />
@@ -86,7 +87,7 @@ export function PurchaseForm({ branchId, askEligible }: { branchId: string; askE
           <Input name="reference" value={reference} onChange={(e) => setReference(e.target.value)} />
         </Field>
         {shown?.message && shown.points !== undefined ? (
-          <Celebration key={shown.message} points={shown.points}>
+          <Celebration key={shown.message} points={shown.points} balance={shown.balance}>
             {shown.message}
           </Celebration>
         ) : (

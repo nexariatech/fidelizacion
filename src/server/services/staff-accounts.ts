@@ -6,6 +6,7 @@ import { loadStaffContext } from "../auth/context";
 import { DomainError } from "../domain/errors";
 import { parse } from "../domain/validation";
 import { audit } from "./audit";
+import { merchantIdentityFields } from "./management";
 
 // "Café Central" → "cafe-central"
 export function slugify(value: string) {
@@ -26,11 +27,13 @@ const registerStaffInput = z.object({
   authUserId: z.uuid(),
   email: z.email(),
   fullName: z.string().trim().min(2).max(120),
-  // Sin comercio: empleado que espera que un dueño lo asigne a una sucursal.
+  // Sin comercio: cuenta de personal que espera una asignación (no sale del alta
+  // libre: ahí solo se registran dueños).
   merchant: z
     .object({
       name: z.string().trim().min(2).max(120),
       branchName: z.string().trim().min(2).max(120),
+      ...merchantIdentityFields,
     })
     .nullish(),
 });
@@ -51,11 +54,24 @@ export async function registerStaffAccount(db: Db, rawInput: z.input<typeof regi
       .returning();
     if (!user || !input.merchant) return;
 
+    const [sameTaxId] = await tx.select({ name: merchants.name }).from(merchants).where(eq(merchants.taxId, input.merchant.taxId));
+    if (sameTaxId) throw new DomainError("duplicate_merchant", "Ese CUIT ya está registrado en otro comercio.");
+
     const base = slugify(input.merchant.name) || "comercio";
     let merchant: typeof merchants.$inferSelect | undefined;
     for (let attempt = 0; attempt < 5 && !merchant; attempt++) {
       const slug = attempt === 0 ? base : `${base.slice(0, 54)}-${Math.random().toString(36).slice(2, 7)}`;
-      [merchant] = await tx.insert(merchants).values({ name: input.merchant.name, slug }).onConflictDoNothing().returning();
+      [merchant] = await tx
+        .insert(merchants)
+        .values({
+          name: input.merchant.name,
+          slug,
+          legalName: input.merchant.legalName,
+          taxId: input.merchant.taxId,
+          category: input.merchant.category,
+        })
+        .onConflictDoNothing()
+        .returning();
     }
     if (!merchant) throw new Error("No se pudo generar un identificador para el comercio");
 

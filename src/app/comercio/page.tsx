@@ -9,7 +9,8 @@ export default async function StaffHome() {
   const { staff } = await requireStaff();
   const branches = await staffBranches(getDb(), staff);
   const ownedMerchants = [...new Map(branches.filter((b) => b.isOwner).map((b) => [b.merchantId, b.merchantName]))];
-  if (branches.length === 1 && ownedMerchants.length === 0) redirect(`/comercio/sucursal/${branches[0].branchId}`);
+  // Una sola sucursal: directo a la caja (el dueño llega al panel desde ahí).
+  if (branches.length === 1) redirect(`/comercio/sucursal/${branches[0].branchId}`);
 
   return (
     <>

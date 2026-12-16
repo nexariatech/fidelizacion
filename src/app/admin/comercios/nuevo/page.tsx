@@ -2,6 +2,8 @@ import { createOperatingMerchantAction } from "@/app/actions/commercial";
 import { ActionForm } from "@/components/action-form";
 import { MerchantForm } from "@/components/crm/merchant-form";
 import { Card, Field, Input, Select } from "@/components/ui";
+import { moneyInputProps } from "@/lib/format";
+import { merchantCategories } from "@/lib/merchant-categories";
 import { requireStaffPermission } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { assignableSellers, listZones } from "@/server/services/commercial/queries";
@@ -23,6 +25,24 @@ export default async function AdminNewMerchant() {
             <Field label="Nombre">
               <Input name="name" required />
             </Field>
+            <Field label="Razón social">
+              <Input name="legalName" required minLength={2} />
+            </Field>
+            <Field label="CUIT" hint="11 dígitos, con o sin guiones">
+              <Input name="taxId" inputMode="numeric" pattern="[0-9\-\s]{11,14}" placeholder="30-12345678-9" required />
+            </Field>
+            <Field label="Rubro">
+              <Select name="category" defaultValue="" required>
+                <option value="" disabled>
+                  Elegí un rubro
+                </option>
+                {merchantCategories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="Identificador corto (opcional)" hint="Se genera del nombre si lo dejás vacío. Ej: cafe-central">
               <Input name="slug" placeholder="cafe-central" />
             </Field>
@@ -40,7 +60,7 @@ export default async function AdminNewMerchant() {
                 <Input name="pointsPerUnit" type="number" min={1} defaultValue={1} required />
               </Field>
               <Field label="Por cada ($)">
-                <Input name="unitAmount" inputMode="decimal" defaultValue="100" required />
+                <Input name="unitAmount" {...moneyInputProps} defaultValue="100" required />
               </Field>
             </div>
             <Field label="Calcular sobre">

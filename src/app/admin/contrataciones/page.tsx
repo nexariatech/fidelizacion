@@ -6,7 +6,7 @@ import { PeriodFilters, isUuid, queryString } from "@/components/crm/admin-filte
 import { AuditList } from "@/components/crm/audit-list";
 import { Badge, Card, Field, Input, Select } from "@/components/ui";
 import { contractStatusLabels } from "@/lib/commercial-labels";
-import { formatDayAr, formatMoney, moneyInput } from "@/lib/format";
+import { formatDayAr, formatMoney, moneyInput, moneyInputProps } from "@/lib/format";
 import { requireStaffPermission } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { parsePeriod } from "@/server/services/commercial/period";
@@ -202,10 +202,10 @@ export default async function AdminContracts({ searchParams }: { searchParams: S
                   <Input name="description" />
                 </Field>
                 <Field label="Precio por mes ($)">
-                  <Input name="monthlyPrice" inputMode="decimal" required />
+                  <Input name="monthlyPrice" {...moneyInputProps} required />
                 </Field>
                 <Field label="Por sucursal adicional ($)">
-                  <Input name="extraBranchPrice" inputMode="decimal" defaultValue="0" />
+                  <Input name="extraBranchPrice" {...moneyInputProps} defaultValue="0" />
                 </Field>
               </div>
             </ActionForm>

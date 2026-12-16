@@ -29,6 +29,17 @@ export async function setupTestDb() {
   return { db, close: () => sqlClient.end() };
 }
 
+// CUIT con dígito verificador correcto y distinto en cada llamada.
+export function validCuit() {
+  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  for (;;) {
+    const base = `30${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+    const sum = weights.reduce((acc, w, i) => acc + w * Number(base[i]), 0);
+    const check = 11 - (sum % 11);
+    if (check !== 10) return `${base}${check === 11 ? 0 : check}`;
+  }
+}
+
 export async function createStaff(db: Db, assignments: { merchantId: string; branchId?: string; role: "owner" | "employee" }[]) {
   const authUserId = randomUUID();
   const [user] = await db

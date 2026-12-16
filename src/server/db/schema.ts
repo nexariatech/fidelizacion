@@ -131,7 +131,12 @@ export const merchants = pgTable(
     commercialStatus: commercialStatus("commercial_status").notNull().default("active"),
     // CUIT, solo dígitos. Opcional, pero es lo que mejor evita duplicados.
     taxId: text("tax_id").unique(),
+    // Razón social (nombre fiscal), distinta del nombre comercial.
+    legalName: text("legal_name"),
+    // Rubro: uno de merchantCategories (src/lib/merchant-categories.ts). Se guarda como texto.
     category: text("category"),
+    // Link para dejar reseña en Google (opcional).
+    googleReviewsUrl: text("google_reviews_url"),
     address: text("address"),
     city: text("city"),
     lat: doublePrecision("lat"),

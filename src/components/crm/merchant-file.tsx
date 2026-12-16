@@ -5,7 +5,7 @@ import { CommercialStatus, ContractStatus, Details, Textarea, VisitResult, Visit
 import { MerchantMap } from "@/components/merchant-map";
 import { Badge, Card, Empty, Field, Input, Select } from "@/components/ui";
 import { assignmentKindLabels, visitPurposeLabels } from "@/lib/commercial-labels";
-import { formatDateTimeAr, formatDayAr, formatMoney, formatWhen } from "@/lib/format";
+import { formatDateTimeAr, formatDayAr, formatMoney, formatWhen, moneyInputProps } from "@/lib/format";
 import type { merchantDetail } from "@/server/services/commercial/queries";
 import { MerchantForm } from "./merchant-form";
 import { VisitFileUpload } from "./visit-file-upload";
@@ -94,6 +94,12 @@ export function MerchantFile({
               <dt className="text-neutral-500">Email</dt>
               <dd>{m.contactEmail ? <a className="text-brand-700 hover:underline" href={`mailto:${m.contactEmail}`}>{m.contactEmail}</a> : "—"}</dd>
             </div>
+            {m.legalName && (
+              <div>
+                <dt className="text-neutral-500">Razón social</dt>
+                <dd>{m.legalName}</dd>
+              </div>
+            )}
             {m.taxId && (
               <div>
                 <dt className="text-neutral-500">CUIT</dt>
@@ -264,7 +270,7 @@ export function MerchantFile({
                       )}
                       {isAdmin && (
                         <Field label="Precio mensual especial ($)" hint="Vacío = precio del plan">
-                          <Input name="monthlyPrice" inputMode="decimal" />
+                          <Input name="monthlyPrice" {...moneyInputProps} />
                         </Field>
                       )}
                     </div>

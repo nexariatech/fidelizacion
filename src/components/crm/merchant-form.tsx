@@ -3,10 +3,12 @@ import { ActionForm } from "@/components/action-form";
 import { LocationField } from "@/components/location-field";
 import { Field, Input, Select } from "@/components/ui";
 import { Textarea } from "@/components/commercial";
+import { merchantCategories } from "@/lib/merchant-categories";
 
 type MerchantValues = {
   id: string;
   name: string;
+  legalName: string | null;
   taxId: string | null;
   category: string | null;
   address: string | null;
@@ -22,8 +24,8 @@ type MerchantValues = {
 
 type Option = { id: string; name: string };
 
-// Formulario de comercio: alta (sin merchant) o edición. Nombre, CUIT y zona
-// solo los edita el admin.
+// Formulario de comercio: alta (sin merchant) o edición. Nombre, razón social,
+// CUIT y zona solo los edita el admin.
 export function MerchantForm({
   merchant,
   isAdmin,
@@ -47,11 +49,34 @@ export function MerchantForm({
         <Field label="Nombre del comercio" hint={lockSensitive ? "Solo lo cambia el administrador" : undefined}>
           <Input name="name" required defaultValue={merchant?.name} readOnly={lockSensitive} />
         </Field>
-        <Field label="CUIT (opcional)" hint={lockSensitive ? "Solo lo cambia el administrador" : "Evita cargar el mismo comercio dos veces"}>
-          <Input name="taxId" inputMode="numeric" placeholder="30-12345678-9" defaultValue={merchant?.taxId ?? ""} readOnly={lockSensitive} />
+        <Field label="Razón social" hint={lockSensitive ? "Solo la cambia el administrador" : undefined}>
+          <Input name="legalName" minLength={2} defaultValue={merchant?.legalName ?? ""} readOnly={lockSensitive} />
+        </Field>
+        <Field label="CUIT" hint={lockSensitive ? "Solo lo cambia el administrador" : "11 dígitos. Evita cargar el mismo comercio dos veces"}>
+          <Input
+            name="taxId"
+            inputMode="numeric"
+            pattern="[0-9\-\s]{11,14}"
+            placeholder="30-12345678-9"
+            defaultValue={merchant?.taxId ?? ""}
+            readOnly={lockSensitive}
+          />
         </Field>
         <Field label="Rubro">
-          <Input name="category" placeholder="Panadería, café, almacén…" defaultValue={merchant?.category ?? ""} />
+          <Select name="category" defaultValue={merchant?.category ?? ""}>
+            <option value="">
+              Elegí un rubro
+            </option>
+            {/* Comercios cargados antes de la lista cerrada: se conserva su rubro actual. */}
+            {merchant?.category && !(merchantCategories as readonly string[]).includes(merchant.category) && (
+              <option value={merchant.category}>{merchant.category}</option>
+            )}
+            {merchantCategories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label="Localidad">
           <Input name="city" defaultValue={merchant?.city ?? ""} />

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Badge, Card, Empty } from "@/components/ui";
+import { Badge, ButtonLink, Card, Empty } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import { requireStaff } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
@@ -15,11 +15,20 @@ export default async function BranchPage({ params }: { params: Promise<{ branchI
     throw e;
   });
 
+  const isOwner = staff.assignments.some((a) => a.role === "owner" && a.merchantId === activity.merchant.id);
+
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-semibold">{activity.branch.name}</h1>
-        <p className="text-sm text-neutral-500">{activity.merchant.name}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">{activity.branch.name}</h1>
+          <p className="text-sm text-neutral-500">{activity.merchant.name}</p>
+        </div>
+        {isOwner && (
+          <ButtonLink href={`/comercio/${activity.merchant.id}`} variant="secondary">
+            Administrar comercio
+          </ButtonLink>
+        )}
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
