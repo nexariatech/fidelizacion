@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { programMemberships, redemptionAuthorizations, redemptions } from "@/server/db/schema";
+import { auditLog, customers, programMemberships, redemptionAuthorizations, redemptions } from "@/server/db/schema";
 import { registerPurchase } from "@/server/services/purchases";
 import { cancelRedemption, redeemWithCode, requestRedemptionAuthorization } from "@/server/services/redemptions";
-import { createCustomer, createMerchant, key, setupTestDb } from "./helpers";
+import { createCustomer, createMerchant, key, newDni, setupTestDb } from "./helpers";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -38,12 +38,12 @@ describe("canje", () => {
     const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
     expect(auth.code).toMatch(/^\d{6}$/);
 
-    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code });
+    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: c.customer.dni! });
     expect(r.balance).toBe(70);
     expect(await balanceOf(c.customer.id)).toBe(70);
 
     // Un solo uso.
-    await expect(redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code })).rejects.toMatchObject({
+    await expect(redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: c.customer.dni! })).rejects.toMatchObject({
       code: "authorization_invalid",
     });
   });
@@ -51,7 +51,7 @@ describe("canje", () => {
   it("el código no sirve en otra sucursal", async () => {
     const { m, c } = await scenario();
     const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
-    await expect(redeemWithCode(db, m.owner, { branchId: m.branchB.id, code: auth.code })).rejects.toMatchObject({
+    await expect(redeemWithCode(db, m.owner, { branchId: m.branchB.id, code: auth.code, dni: c.customer.dni! })).rejects.toMatchObject({
       code: "authorization_invalid",
     });
   });
@@ -63,7 +63,7 @@ describe("canje", () => {
       .update(redemptionAuthorizations)
       .set({ expiresAt: sql`now() - interval '1 second'` })
       .where(eq(redemptionAuthorizations.id, auth.authorizationId));
-    await expect(redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code })).rejects.toMatchObject({
+    await expect(redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: c.customer.dni! })).rejects.toMatchObject({
       code: "authorization_invalid",
     });
     expect(await balanceOf(c.customer.id)).toBe(120);
@@ -93,7 +93,7 @@ describe("canje", () => {
     const { m, c } = await scenario();
     const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
     const results = await Promise.allSettled(
-      Array.from({ length: 5 }, () => redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code })),
+      Array.from({ length: 5 }, () => redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: c.customer.dni! })),
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await balanceOf(c.customer.id)).toBe(70);
@@ -121,8 +121,8 @@ describe("canje", () => {
       .returning();
 
     const results = await Promise.allSettled([
-      redeemWithCode(db, m.owner, { branchId: m.branchA.id, code: authA.code }),
-      redeemWithCode(db, m.owner, { branchId: m.branchB.id, code: authB.code }),
+      redeemWithCode(db, m.owner, { branchId: m.branchA.id, code: authA.code, dni: c.customer.dni! }),
+      redeemWithCode(db, m.owner, { branchId: m.branchB.id, code: authB.code, dni: c.customer.dni! }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await balanceOf(c.customer.id)).toBe(10);
@@ -131,7 +131,7 @@ describe("canje", () => {
   it("el dueño cancela un canje y se devuelven los puntos", async () => {
     const { m, c } = await scenario();
     const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
-    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code });
+    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: c.customer.dni! });
 
     await expect(cancelRedemption(db, m.employeeA, { redemptionId: r.redemption.id, reason: "Error" })).rejects.toMatchObject({
       code: "not_found",
@@ -143,5 +143,56 @@ describe("canje", () => {
     });
     const [row] = await db.select().from(redemptions).where(eq(redemptions.id, r.redemption.id));
     expect(row.status).toBe("cancelled");
+  });
+});
+
+describe("canje con DNI verificado en la caja", () => {
+  it("con el DNI correcto (aunque venga con puntos) canjea y lo deja auditado", async () => {
+    const { m, c } = await scenario();
+    const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
+    const dotted = c.customer.dni!.replace(/(\d)(?=(\d{3})+$)/g, "$1.");
+    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: dotted });
+    expect(r.balance).toBe(70);
+    const logs = await db.select().from(auditLog).where(eq(auditLog.entityId, r.redemption.id));
+    expect(logs[0].data).toMatchObject({ dniVerified: true, dniSavedFromCounter: false });
+  });
+
+  it("con un DNI distinto falla, no descuenta y el código sigue sirviendo con el correcto", async () => {
+    const { m, c } = await scenario();
+    const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
+    await expect(
+      redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: newDni() }),
+    ).rejects.toMatchObject({ code: "dni_mismatch" });
+    expect(await balanceOf(c.customer.id)).toBe(120);
+    const [row] = await db.select().from(redemptionAuthorizations).where(eq(redemptionAuthorizations.id, auth.authorizationId));
+    expect(row.status).toBe("pending");
+
+    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: c.customer.dni! });
+    expect(r.balance).toBe(70);
+  });
+
+  it("un cliente sin DNI guardado lo completa con el que verificó la caja", async () => {
+    const { m, c } = await scenario();
+    await db.update(customers).set({ dni: null }).where(eq(customers.id, c.customer.id));
+    const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
+    const dni = newDni();
+    const r = await redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni });
+    const [row] = await db.select().from(customers).where(eq(customers.id, c.customer.id));
+    expect(row.dni).toBe(dni);
+    const logs = await db.select().from(auditLog).where(eq(auditLog.entityId, r.redemption.id));
+    expect(logs[0].data).toMatchObject({ dniSavedFromCounter: true });
+  });
+
+  it("si el DNI ya es de otro cliente, falla y el cliente sigue sin DNI", async () => {
+    const { m, c } = await scenario();
+    const other = await createCustomer(db);
+    await db.update(customers).set({ dni: null }).where(eq(customers.id, c.customer.id));
+    const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: m.reward.id, branchId: m.branchA.id });
+    await expect(
+      redeemWithCode(db, m.employeeA, { branchId: m.branchA.id, code: auth.code, dni: other.customer.dni! }),
+    ).rejects.toMatchObject({ code: "dni_taken" });
+    const [row] = await db.select().from(customers).where(eq(customers.id, c.customer.id));
+    expect(row.dni).toBeNull();
+    expect(await balanceOf(c.customer.id)).toBe(120);
   });
 });

@@ -8,6 +8,7 @@ export type ActionState = { error?: string; message?: string; code?: DomainError
 
 const messages: Record<DomainErrorCode, string> = {
   invalid_input: "Revisa los datos ingresados.",
+  invalid_file: "El archivo no es válido.",
   not_found: "No se encontró lo que buscabas o no tienes acceso.",
   forbidden: "No tienes permiso para esta acción.",
   merchant_suspended: "El comercio está suspendido.",
@@ -21,6 +22,7 @@ const messages: Record<DomainErrorCode, string> = {
   already_cancelled: "El canje ya estaba cancelado.",
   dni_taken: "Ese DNI ya está registrado en otra cuenta.",
   dni_not_registered: "Ese DNI no está registrado. Completa su nombre abajo para darlo de alta.",
+  dni_mismatch: "El DNI no coincide con el del cliente. No entregues la recompensa.",
   account_type_conflict: "Esta cuenta ya está registrada con otro tipo (cliente o comercio). Usa otro email.",
   customer_blocked: "La cuenta de este cliente está bloqueada. Consultá con 1puntomás.",
   duplicate_merchant: "Ese comercio ya está cargado.",

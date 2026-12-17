@@ -219,6 +219,7 @@ const createRewardInput = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(500).nullish(),
   pointsCost: z.number().int().positive(),
+  imagePath: z.string().max(300).nullish(),
 });
 
 export async function createReward(db: Db, ctx: StaffContext, rawInput: z.input<typeof createRewardInput>) {
@@ -227,7 +228,7 @@ export async function createReward(db: Db, ctx: StaffContext, rawInput: z.input<
   return db.transaction(async (tx) => {
     const [reward] = await tx
       .insert(rewards)
-      .values({ ...input, description: input.description ?? null })
+      .values({ ...input, description: input.description ?? null, imagePath: input.imagePath ?? null })
       .returning();
     await audit(tx, {
       merchantId: input.merchantId,
@@ -236,9 +237,36 @@ export async function createReward(db: Db, ctx: StaffContext, rawInput: z.input<
       action: "reward.created",
       entityType: "reward",
       entityId: reward.id,
-      data: { pointsCost: input.pointsCost },
+      data: { pointsCost: input.pointsCost, withImage: Boolean(input.imagePath) },
     });
     return reward;
+  });
+}
+
+const setRewardImageInput = z.object({ rewardId: z.uuid(), imagePath: z.string().max(300).nullable() });
+
+// Cambia o quita la foto de una recompensa. Devuelve la ruta anterior para que
+// quien llama borre ese archivo. La ruta nueva debe estar bajo el comercio dueño.
+export async function setRewardImage(db: Db, ctx: StaffContext, rawInput: z.input<typeof setRewardImageInput>) {
+  const input = parse(setRewardImageInput, rawInput);
+  return db.transaction(async (tx) => {
+    const [reward] = await tx.select().from(rewards).where(eq(rewards.id, input.rewardId));
+    if (!reward) throw new DomainError("not_found");
+    requireOwner(ctx, reward.merchantId);
+    if (input.imagePath !== null && !input.imagePath.startsWith(`recompensas/${reward.merchantId}/`)) {
+      throw new DomainError("invalid_input");
+    }
+    await tx.update(rewards).set({ imagePath: input.imagePath }).where(eq(rewards.id, reward.id));
+    await audit(tx, {
+      merchantId: reward.merchantId,
+      actorType: "staff",
+      actorId: ctx.staffUserId,
+      action: "reward.image_changed",
+      entityType: "reward",
+      entityId: reward.id,
+      data: { removed: input.imagePath === null },
+    });
+    return { previousPath: reward.imagePath };
   });
 }
 

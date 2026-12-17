@@ -1,5 +1,6 @@
 export type DomainErrorCode =
   | "invalid_input"
+  | "invalid_file"
   | "not_found"
   | "forbidden"
   | "merchant_suspended"
@@ -13,6 +14,7 @@ export type DomainErrorCode =
   | "already_cancelled"
   | "dni_taken"
   | "dni_not_registered"
+  | "dni_mismatch"
   | "account_type_conflict"
   | "customer_blocked"
   | "duplicate_merchant"

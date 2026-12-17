@@ -5,6 +5,7 @@ import {
   cancelRedemptionAction,
   createBranchAction,
   createRewardAction,
+  setRewardImageAction,
   toggleRewardAction,
   updateMerchantProfileAction,
   updateProgramAction,
@@ -17,6 +18,7 @@ import { requestOrigin } from "@/lib/origin";
 import { requireStaff } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { DomainError } from "@/server/domain/errors";
+import { signedFileUrls } from "@/server/integrations/storage";
 import { ownerDashboard } from "@/server/services/queries";
 
 export default async function OwnerPage({ params }: { params: Promise<{ merchantId: string }> }) {
@@ -26,6 +28,7 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
     if (e instanceof DomainError) notFound();
     throw e;
   });
+  const imageUrls = await signedFileUrls(d.rewards.map((r) => r.imagePath));
   const hidden = <input type="hidden" name="merchantId" value={merchantId} />;
   const joinUrl = `${await requestOrigin()}/unirse/${d.merchant.slug}`;
   const joinQrSvg = await QRCode.toString(joinUrl, { type: "svg", margin: 1, width: 220 });
@@ -109,19 +112,43 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
 
         <Card title="Recompensas">
           <ul className="mb-4 divide-y divide-neutral-100 text-sm">
-            {d.rewards.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-2 py-2">
-                <span>
-                  {r.name} · {r.pointsCost} pts {!r.active && <Badge>inactiva</Badge>}
-                </span>
-                <form action={toggleRewardAction}>
-                  {hidden}
-                  <input type="hidden" name="rewardId" value={r.id} />
-                  <input type="hidden" name="active" value={String(!r.active)} />
-                  <button className="text-xs text-brand-700 underline">{r.active ? "Desactivar" : "Activar"}</button>
-                </form>
-              </li>
-            ))}
+            {d.rewards.map((r) => {
+              const imageUrl = r.imagePath ? imageUrls.get(r.imagePath) : undefined;
+              return (
+                <li key={r.id} className="py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-3">
+                      {imageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                      )}
+                      <span>
+                        {r.name} · {r.pointsCost} pts {!r.active && <Badge>inactiva</Badge>}
+                      </span>
+                    </span>
+                    <form action={toggleRewardAction}>
+                      {hidden}
+                      <input type="hidden" name="rewardId" value={r.id} />
+                      <input type="hidden" name="active" value={String(!r.active)} />
+                      <button className="text-xs text-brand-700 underline">{r.active ? "Desactivar" : "Activar"}</button>
+                    </form>
+                  </div>
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-xs text-neutral-500">{r.imagePath ? "Cambiar o quitar foto" : "Agregar foto"}</summary>
+                    <ActionForm action={setRewardImageAction} submitLabel="Guardar foto" variant="secondary" className="mt-2 space-y-2">
+                      {hidden}
+                      <input type="hidden" name="rewardId" value={r.id} />
+                      <Input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+                      {r.imagePath && (
+                        <label className="flex items-center gap-2 text-xs">
+                          <input type="checkbox" name="remove" /> Quitar foto
+                        </label>
+                      )}
+                    </ActionForm>
+                  </details>
+                </li>
+              );
+            })}
           </ul>
           <ActionForm action={createRewardAction} submitLabel="Agregar recompensa" variant="secondary">
             {hidden}
@@ -130,6 +157,9 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
               <Input name="pointsCost" type="number" min={1} placeholder="Puntos" required />
             </div>
             <Input name="description" placeholder="Descripción (opcional)" />
+            <Field label="Foto (opcional)" hint="JPG, PNG o WebP, hasta 4 MB">
+              <Input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+            </Field>
           </ActionForm>
         </Card>
 
@@ -184,11 +214,6 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
                 <span>
                   {formatDate(p.createdAt)} · {p.branchName} · {p.customerName} · {formatMoney(p.amountCents)} · +
                   {p.points} pts
-                  {p.disputedAt && p.status !== "voided" && (
-                    <span className="ml-2">
-                      <Badge tone="amber">el cliente no la reconoce</Badge>
-                    </span>
-                  )}
                 </span>
                 {p.status === "voided" ? (
                   <Badge tone="red">anulada: {p.voidReason}</Badge>

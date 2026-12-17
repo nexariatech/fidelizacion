@@ -7,8 +7,7 @@ import { appOrigin } from "./wallet";
 
 // Aviso al cliente cada vez que suma puntos, para que detecte cargas a su DNI
 // que no hizo: email (si tiene) y notificación en su tarjeta de Google Wallet
-// (si la guardó). En la app, la compra aparece con el botón "No reconozco esta
-// compra". Nunca hace fallar la operación: los errores solo se registran.
+// (si la guardó). Nunca hace fallar la operación: los errores solo se registran.
 export async function notifyPointsEarned(db: DbOrTx, purchaseId: string) {
   const [row] = await db
     .select({
@@ -35,7 +34,7 @@ export async function notifyPointsEarned(db: DbOrTx, purchaseId: string) {
   const tasks: Promise<unknown>[] = [];
   if (row.email) {
     const next = row.hasAccount
-      ? `Si no fuiste vos, entra a ${origin}/cliente/${purchase.merchantId} y toca "No reconozco esta compra".`
+      ? `Puedes ver tus movimientos en ${origin}/cliente/${purchase.merchantId}. Si no fuiste vos, responde este email.`
       : `Crea tu cuenta con este email y tu DNI en ${origin}/registro para ver tus puntos y canjearlos. Si no fuiste vos, responde este email.`;
     tasks.push(sendEmail({ to: row.email, subject: header, text: `${body}\n\n${next}` }));
   }

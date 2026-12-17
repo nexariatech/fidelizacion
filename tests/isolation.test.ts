@@ -55,7 +55,7 @@ describe("aislamiento entre comercios y sucursales", () => {
     const c = await createCustomer(db);
     await registerPurchase(db, a.owner, { branchId: a.branchA.id, dni: c.customer.dni!, amountCents: 1_000_000, idempotencyKey: key() });
     const auth = await requestRedemptionAuthorization(db, c.ctx, { rewardId: a.reward.id, branchId: a.branchA.id });
-    await expect(redeemWithCode(db, b.owner, { branchId: b.branchA.id, code: auth.code })).rejects.toMatchObject({
+    await expect(redeemWithCode(db, b.owner, { branchId: b.branchA.id, code: auth.code, dni: c.customer.dni! })).rejects.toMatchObject({
       code: "authorization_invalid",
     });
   });

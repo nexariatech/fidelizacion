@@ -1,8 +1,8 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client";
-import { customers, loyaltyPrograms, purchases, staffUsers } from "../db/schema";
-import { requireOperableBranch, type CustomerContext, type StaffContext } from "../auth/context";
+import { customers, loyaltyPrograms, staffUsers } from "../db/schema";
+import { requireOperableBranch, type StaffContext } from "../auth/context";
 import { DomainError } from "../domain/errors";
 import { dniSchema } from "../domain/dni";
 import { parse } from "../domain/validation";
@@ -142,30 +142,5 @@ export async function registerCustomerAtCounter(db: Db, ctx: StaffContext, rawIn
       data: { branchId: branch.id, withEmail: Boolean(input.email) },
     });
     return { ...customer, merchantId: branch.merchantId };
-  });
-}
-
-const disputeInput = z.object({ purchaseId: z.uuid() });
-
-// El cliente avisa que no reconoce una compra cargada a su DNI. El dueño la ve
-// marcada en su panel y decide si la anula.
-export async function disputePurchase(db: Db, ctx: CustomerContext, rawInput: z.input<typeof disputeInput>) {
-  const input = parse(disputeInput, rawInput);
-  return db.transaction(async (tx) => {
-    const [purchase] = await tx
-      .update(purchases)
-      .set({ disputedAt: new Date() })
-      .where(and(eq(purchases.id, input.purchaseId), eq(purchases.customerId, ctx.customerId), isNull(purchases.disputedAt)))
-      .returning();
-    if (!purchase) throw new DomainError("not_found");
-    await audit(tx, {
-      merchantId: purchase.merchantId,
-      actorType: "customer",
-      actorId: ctx.customerId,
-      action: "purchase.disputed",
-      entityType: "purchase",
-      entityId: purchase.id,
-    });
-    return purchase;
   });
 }

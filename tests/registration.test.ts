@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
-import { auditLog, branches, customers, loyaltyPrograms, programMemberships, purchases, staffAssignments } from "@/server/db/schema";
-import { disputePurchase, registerCustomer, registerCustomerAtCounter } from "@/server/services/customers";
+import { branches, customers, loyaltyPrograms, programMemberships, staffAssignments } from "@/server/db/schema";
+import { registerCustomer, registerCustomerAtCounter } from "@/server/services/customers";
 import { registerStaffAccount } from "@/server/services/staff-accounts";
 import { assignEmployee } from "@/server/services/management";
 import { registerPurchase } from "@/server/services/purchases";
@@ -210,23 +210,5 @@ describe("alta en caja", () => {
 
     await expect(registerCustomer(db, customerInput(await createAuthUser(db), dni))).rejects.toMatchObject({ code: "dni_taken" });
     expect((await registerCustomer(db, customerInput(owner, dni))).authUserId).toBe(owner.id);
-  });
-});
-
-describe("aviso y reclamo de compras", () => {
-  it("el cliente marca una compra que no reconoce y queda auditado", async () => {
-    const m = await createMerchant(db);
-    const { customer, ctx } = await createCustomer(db);
-    const r = await registerPurchase(db, m.employeeA, { branchId: m.branchA.id, dni: customer.dni!, amountCents: 10_000, idempotencyKey: key() });
-
-    await disputePurchase(db, ctx, { purchaseId: r.purchase.id });
-    const [row] = await db.select().from(purchases).where(eq(purchases.id, r.purchase.id));
-    expect(row.disputedAt).not.toBeNull();
-    const logs = await db.select().from(auditLog).where(eq(auditLog.entityId, r.purchase.id));
-    expect(logs.map((l) => l.action)).toContain("purchase.disputed");
-
-    // Una compra ajena no se puede reclamar.
-    const other = await createCustomer(db);
-    await expect(disputePurchase(db, other.ctx, { purchaseId: r.purchase.id })).rejects.toMatchObject({ code: "not_found" });
   });
 });
