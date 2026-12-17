@@ -265,7 +265,8 @@ export const purchases = pgTable(
     voidedBy: uuid("voided_by").references(() => staffUsers.id),
     voidReason: text("void_reason"),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
-    // El cliente avisó que no reconoce esta compra (desde el aviso de puntos).
+    // Sin uso: antes marcaba "no reconozco esta compra"; esa función se quitó
+    // (el canje se valida con el DNI en la caja). Se conserva la columna.
     disputedAt: timestamp("disputed_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -288,6 +289,8 @@ export const rewards = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     pointsCost: integer("points_cost").notNull(),
+    // Foto opcional en Supabase Storage (bucket privado; se muestra con URL firmada).
+    imagePath: text("image_path"),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },

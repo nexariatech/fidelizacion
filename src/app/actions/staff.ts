@@ -11,12 +11,23 @@ import {
   createBranch,
   createReward,
   setRewardActive,
+  setRewardImage,
   updateMerchantProfile,
   updateProgram,
 } from "@/server/services/management";
 import { syncWalletBalance } from "@/server/services/wallet";
 import { notifyCounterRegistration, notifyPointsEarned } from "@/server/services/notifications";
 import { registerCustomerAtCounter } from "@/server/services/customers";
+import { randomUUID } from "node:crypto";
+import { requireOwner } from "@/server/auth/context";
+import { DomainError } from "@/server/domain/errors";
+import { validateRewardImage } from "@/server/domain/reward-image";
+import {
+  isStorageEnabled,
+  REWARD_IMAGE_PREFIX,
+  removeStorageFile,
+  uploadRewardImage,
+} from "@/server/integrations/storage";
 import { formatDni } from "@/server/domain/dni";
 import { toActionError, type ActionState } from "@/lib/action-result";
 import { formatMoney, parseMoneyToCents } from "@/lib/format";
@@ -85,7 +96,7 @@ export async function redeemAction(_: ActionState, formData: FormData): Promise<
   const { staff } = await requireStaff();
   try {
     const branchId = text(formData, "branchId");
-    const r = await redeemWithCode(getDb(), staff, { branchId, code: text(formData, "code") });
+    const r = await redeemWithCode(getDb(), staff, { branchId, code: text(formData, "code"), dni: text(formData, "dni") });
     revalidatePath(`/comercio/sucursal/${branchId}`);
     after(() => syncWalletBalance(r.redemption.membershipId, r.balance));
     return {
@@ -163,17 +174,70 @@ export async function updateMerchantProfileAction(_: ActionState, formData: Form
   });
 }
 
+function imageFile(formData: FormData) {
+  const file = formData.get("image");
+  return file instanceof File && file.size > 0 ? file : null;
+}
+
+// Valida y sube la foto de una recompensa; devuelve la ruta en el storage.
+async function uploadRewardImageFile(merchantId: string, file: File) {
+  const ext = validateRewardImage(file);
+  if (!isStorageEnabled()) {
+    throw new DomainError("invalid_file", "Las fotos no están configuradas (falta SUPABASE_SECRET_KEY).");
+  }
+  const path = `${REWARD_IMAGE_PREFIX}/${merchantId}/${randomUUID()}.${ext}`;
+  await uploadRewardImage(path, file);
+  return path;
+}
+
+async function discardFile(path: string | null) {
+  if (path) await removeStorageFile(path).catch((error) => console.error("No se pudo borrar el archivo", error));
+}
+
 export async function createRewardAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const { staff } = await requireStaff();
   const merchantId = text(formData, "merchantId");
   return ownerAction(merchantId, async () => {
-    await createReward(getDb(), staff, {
-      merchantId,
-      name: text(formData, "name"),
-      description: text(formData, "description") || null,
-      pointsCost: int(formData, "pointsCost"),
-    });
+    const file = imageFile(formData);
+    let imagePath: string | null = null;
+    if (file) {
+      requireOwner(staff, merchantId);
+      imagePath = await uploadRewardImageFile(merchantId, file);
+    }
+    try {
+      await createReward(getDb(), staff, {
+        merchantId,
+        name: text(formData, "name"),
+        description: text(formData, "description") || null,
+        pointsCost: int(formData, "pointsCost"),
+        imagePath,
+      });
+    } catch (error) {
+      await discardFile(imagePath);
+      throw error;
+    }
     return "Recompensa creada.";
+  });
+}
+
+// Cambia la foto de una recompensa o, con "remove", la quita.
+export async function setRewardImageAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { staff } = await requireStaff();
+  const merchantId = text(formData, "merchantId");
+  return ownerAction(merchantId, async () => {
+    const file = imageFile(formData);
+    const remove = formData.get("remove") === "on";
+    if (!file && !remove) throw new DomainError("invalid_file", "Elige una foto o marca \"Quitar foto\".");
+    requireOwner(staff, merchantId);
+    const imagePath = file ? await uploadRewardImageFile(merchantId, file) : null;
+    try {
+      const { previousPath } = await setRewardImage(getDb(), staff, { rewardId: text(formData, "rewardId"), imagePath });
+      await discardFile(previousPath);
+    } catch (error) {
+      await discardFile(imagePath);
+      throw error;
+    }
+    return file ? "Foto actualizada." : "Foto quitada.";
   });
 }
 

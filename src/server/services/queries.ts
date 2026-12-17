@@ -91,12 +91,9 @@ export async function customerMerchantDetail(db: DbOrTx, customerId: string, mer
         branchName: branches.name,
         createdAt: pointMovements.createdAt,
         purchaseId: pointMovements.purchaseId,
-        disputedAt: purchases.disputedAt,
-        purchaseStatus: purchases.status,
       })
       .from(pointMovements)
       .leftJoin(branches, eq(branches.id, pointMovements.branchId))
-      .leftJoin(purchases, eq(purchases.id, pointMovements.purchaseId))
       .where(eq(pointMovements.membershipId, row.membership.id))
       .orderBy(desc(pointMovements.createdAt))
       .limit(30),
@@ -219,7 +216,6 @@ export async function ownerDashboard(db: DbOrTx, ctx: StaffContext, merchantId: 
           points: purchases.pointsAwarded,
           status: purchases.status,
           voidReason: purchases.voidReason,
-          disputedAt: purchases.disputedAt,
           createdAt: purchases.createdAt,
         })
         .from(purchases)

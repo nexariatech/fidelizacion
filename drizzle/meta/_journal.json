@@ -50,6 +50,13 @@
       "when": 1797433695230,
       "tag": "0006_redundant_landau",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797550643919,
+      "tag": "0007_absurd_frightful_four",
+      "breakpoints": true
     }
   ]
 }

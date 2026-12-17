@@ -136,9 +136,13 @@ function QuickSignUpForm({
 export function RedeemForm({ branchId }: { branchId: string }) {
   const [state, action, pending] = useActionState(redeemAction, null);
   const [code, setCode] = useState("");
+  const [dni, setDni] = useState("");
 
   useEffect(() => {
-    if (state?.message) setCode("");
+    if (state?.message) {
+      setCode("");
+      setDni("");
+    }
   }, [state]);
 
   return (
@@ -159,6 +163,18 @@ export function RedeemForm({ branchId }: { branchId: string }) {
           required
         />
       </Field>
+      <Field label="DNI del cliente" hint="Pídele el DNI y compáralo con el documento físico antes de entregar la recompensa.">
+        <Input
+          name="dni"
+          value={dni}
+          onChange={(e) => setDni(e.target.value.replace(/\D/g, "").slice(0, 8))}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="30123456"
+          pattern="\d{7,8}"
+          required
+        />
+      </Field>
       {state?.message && state.points !== undefined ? (
         <Celebration key={state.message} points={state.points}>
           {state.message}
@@ -166,7 +182,7 @@ export function RedeemForm({ branchId }: { branchId: string }) {
       ) : (
         <FormMessage state={state} />
       )}
-      <Button type="submit" disabled={pending || code.length !== 6} className="w-full">
+      <Button type="submit" disabled={pending || code.length !== 6 || dni.length < 7} className="w-full">
         {pending ? "Validando…" : "Validar y canjear"}
       </Button>
     </form>

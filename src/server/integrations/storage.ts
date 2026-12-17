@@ -37,6 +37,37 @@ export async function uploadVisitFile(path: string, file: File) {
   if (error) throw error;
 }
 
+// Fotos de recompensas: mismo bucket privado, bajo el prefijo "recompensas/".
+export const REWARD_IMAGE_PREFIX = "recompensas";
+
+export async function uploadRewardImage(path: string, file: File) {
+  return uploadVisitFile(path, file);
+}
+
+export async function removeStorageFile(path: string) {
+  const supabase = client();
+  if (!supabase) return;
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+// URLs firmadas para mostrar las fotos al renderizar. Nunca rompe la página:
+// sin storage o ante un error, simplemente no hay foto.
+export async function signedFileUrls(paths: (string | null)[], seconds = 3600): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  const wanted = [...new Set(paths.filter((p): p is string => Boolean(p)))];
+  const supabase = client();
+  if (!supabase || wanted.length === 0) return urls;
+  try {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(wanted, seconds);
+    if (error) throw error;
+    for (const item of data) if (item.path && item.signedUrl) urls.set(item.path, item.signedUrl);
+  } catch (error) {
+    console.error("No se pudieron firmar las fotos de recompensas", error);
+  }
+  return urls;
+}
+
 export async function signedVisitFileUrl(path: string, seconds = 120) {
   const supabase = client();
   if (!supabase) return null;

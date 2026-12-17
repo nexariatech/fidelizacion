@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/server/db/client";
 import { requireCustomer, requireViewer } from "@/server/auth/session";
-import { disputePurchase, registerCustomer } from "@/server/services/customers";
+import { registerCustomer } from "@/server/services/customers";
 import { updateCustomerContact } from "@/server/services/enrollment";
 import { requestRedemptionAuthorization } from "@/server/services/redemptions";
 import { googleWalletSaveUrl } from "@/server/services/wallet";
-import { DomainError } from "@/server/domain/errors";
 import { GoogleWalletError } from "@/server/integrations/google-wallet";
 import { toActionError, type ActionState } from "@/lib/action-result";
 import { safeNextPath } from "@/lib/origin";
@@ -70,12 +69,4 @@ export async function updateContactAction(_: ActionState, formData: FormData): P
   } catch (error) {
     return toActionError(error);
   }
-}
-
-export async function disputePurchaseAction(formData: FormData) {
-  const viewer = await requireCustomer();
-  await disputePurchase(getDb(), viewer.customer, { purchaseId: String(formData.get("purchaseId") ?? "") }).catch((error) => {
-    if (!(error instanceof DomainError)) throw error;
-  });
-  revalidatePath(`/cliente/${String(formData.get("merchantId") ?? "")}`);
 }

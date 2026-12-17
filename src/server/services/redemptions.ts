@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "../db/client";
 import {
@@ -14,9 +14,11 @@ import {
   rewards,
 } from "../db/schema";
 import { requireOperableBranch, requireOwner, type CustomerContext, type StaffContext } from "../auth/context";
+import { dniSchema } from "../domain/dni";
 import { DomainError } from "../domain/errors";
 import { parse } from "../domain/validation";
 import { audit } from "./audit";
+import { mapUniqueViolation } from "./customers";
 import { lockMembership } from "./memberships";
 
 export const AUTHORIZATION_TTL_SECONDS = 120;
@@ -118,10 +120,14 @@ export async function requestRedemptionAuthorization(
 const redeemInput = z.object({
   branchId: z.uuid(),
   code: z.string().regex(/^\d{6}$/),
+  // DNI que el empleado verificó contra el documento físico del cliente.
+  dni: dniSchema,
 });
 
 // El empleado ingresa (o escanea) el código del cliente. En una sola
-// transacción: consume la autorización, valida saldo, crea el canje y descuenta.
+// transacción: verifica el DNI, consume la autorización, valida saldo, crea el
+// canje y descuenta. Si el DNI no coincide, se lanza antes de escribir nada: la
+// transacción se revierte y el código sigue vigente para reintentar.
 export async function redeemWithCode(db: Db, ctx: StaffContext, rawInput: z.input<typeof redeemInput>) {
   const input = parse(redeemInput, rawInput);
 
@@ -142,6 +148,28 @@ export async function redeemWithCode(db: Db, ctx: StaffContext, rawInput: z.inpu
       );
     if (!candidate) throw new DomainError("authorization_invalid");
 
+    // El DNI se compara antes de consumir el código. Un cliente anterior a la
+    // regla del DNI (sin DNI guardado) lo completa con el que verificó la caja,
+    // salvo que ya pertenezca a otra cuenta (índice único → dni_taken).
+    const [holder] = await tx
+      .select({ status: customers.status, dni: customers.dni })
+      .from(customers)
+      .where(eq(customers.id, candidate.customerId));
+    if (holder?.status === "blocked") throw new DomainError("customer_blocked");
+    let dniSaved = false;
+    if (holder.dni === null) {
+      const [saved] = await tx
+        .update(customers)
+        .set({ dni: input.dni })
+        .where(and(eq(customers.id, candidate.customerId), isNull(customers.dni)))
+        .returning({ id: customers.id })
+        .catch(mapUniqueViolation);
+      if (!saved) throw new DomainError("authorization_invalid");
+      dniSaved = true;
+    } else if (holder.dni !== input.dni) {
+      throw new DomainError("dni_mismatch");
+    }
+
     const [membership] = await tx
       .select()
       .from(programMemberships)
@@ -160,8 +188,6 @@ export async function redeemWithCode(db: Db, ctx: StaffContext, rawInput: z.inpu
       )
       .returning();
     if (!authorization) throw new DomainError("authorization_invalid");
-    const [customer] = await tx.select({ status: customers.status }).from(customers).where(eq(customers.id, authorization.customerId));
-    if (customer?.status === "blocked") throw new DomainError("customer_blocked");
 
     const [reward] = await tx.select().from(rewards).where(eq(rewards.id, authorization.rewardId));
     if (!reward.active) throw new DomainError("reward_inactive");
@@ -201,7 +227,7 @@ export async function redeemWithCode(db: Db, ctx: StaffContext, rawInput: z.inpu
       action: "redemption.completed",
       entityType: "redemption",
       entityId: redemption.id,
-      data: { rewardId: reward.id, points: reward.pointsCost },
+      data: { rewardId: reward.id, points: reward.pointsCost, dniVerified: true, dniSavedFromCounter: dniSaved },
     });
 
     return { redemption, reward, balance };

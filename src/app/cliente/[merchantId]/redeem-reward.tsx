@@ -42,7 +42,7 @@ export function RedeemReward({ rewardId, branches }: Props) {
   if (auth && secondsLeft > 0) {
     return (
       <div className="mt-4 animate-pop space-y-3 rounded-2xl border-2 border-tinta bg-white p-4 text-center">
-        <p className="text-sm font-medium text-neutral-700">Muestra este código en la caja</p>
+        <p className="text-sm font-medium text-neutral-700">Muestra este código y tu DNI en la caja</p>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={auth.qr} alt="QR de canje" className="mx-auto h-44 w-44" />
         <p className="font-num text-5xl tracking-[0.2em]">{auth.code}</p>
@@ -52,7 +52,7 @@ export function RedeemReward({ rewardId, branches }: Props) {
             style={{ width: `${(secondsLeft / TTL_SECONDS) * 100}%` }}
           />
         </div>
-        <p className="text-sm text-neutral-600">Vence en {secondsLeft} s · un solo uso</p>
+        <p className="text-sm text-neutral-600">Vence en {secondsLeft} s · un solo uso · el empleado te pedirá tu DNI</p>
       </div>
     );
   }
