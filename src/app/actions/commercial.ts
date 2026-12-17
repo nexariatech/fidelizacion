@@ -80,8 +80,6 @@ async function run(fn: (ctx: StaffContext) => Promise<unknown>, message: string)
 function merchantFields(fd: FormData) {
   return {
     name: str(fd, "name"),
-    taxId: opt(fd, "taxId"),
-    category: opt(fd, "category"),
     address: opt(fd, "address"),
     city: opt(fd, "city"),
     lat: coord(fd, "lat"),
@@ -103,6 +101,9 @@ export async function createProspectAction(_: ActionState, fd: FormData): Promis
   try {
     const merchant = await createProspect(getDb(), ctx, {
       ...merchantFields(fd),
+      legalName: str(fd, "legalName"),
+      taxId: str(fd, "taxId"),
+      category: str(fd, "category"),
       commercialStatus: str(fd, "commercialStatus") === "negotiating" ? "negotiating" : "potential",
       titularSellerId: opt(fd, "titularSellerId"),
       zoneId: opt(fd, "zoneId"),
@@ -123,6 +124,9 @@ export async function updateMerchantAction(_: ActionState, fd: FormData): Promis
       updateMerchantInfo(getDb(), ctx, {
         merchantId: str(fd, "merchantId"),
         ...merchantFields(fd),
+        legalName: fd.has("legalName") ? opt(fd, "legalName") : undefined,
+        taxId: fd.has("taxId") ? opt(fd, "taxId") : undefined,
+        category: fd.has("category") ? opt(fd, "category") : undefined,
         zoneId: fd.has("zoneId") ? opt(fd, "zoneId") : undefined,
       }),
     "Datos guardados.",
@@ -163,6 +167,9 @@ export async function createOperatingMerchantAction(_: ActionState, fd: FormData
     if (unitAmountCents === null) throw new DomainError("invalid_input", "Importe inválido");
     await createMerchant(getDb(), ctx, {
       name: str(fd, "name"),
+      legalName: str(fd, "legalName"),
+      taxId: str(fd, "taxId"),
+      category: str(fd, "category"),
       slug: slugify(str(fd, "slug") || str(fd, "name")),
       branchName: str(fd, "branchName"),
       ownerEmail: str(fd, "ownerEmail"),

@@ -4,8 +4,10 @@ import type { Db, Tx } from "../db/client";
 import { branches, customers, loyaltyPrograms, merchants, rewards, staffAssignments, staffUsers } from "../db/schema";
 import { hasPermission, requireOwner, type StaffContext } from "../auth/context";
 import { findAuthUserIdByEmail } from "../auth/identity";
+import { isValidCuit } from "../domain/cuit";
 import { DomainError } from "../domain/errors";
 import { parse } from "../domain/validation";
+import { isMerchantCategory } from "@/lib/merchant-categories";
 import { audit } from "./audit";
 
 const ruleFields = {
@@ -35,8 +37,19 @@ export async function ensureStaffUser(tx: Tx, email: string) {
   return user;
 }
 
+// Datos fiscales y rubro: obligatorios al dar de alta un comercio.
+export const merchantIdentityFields = {
+  legalName: z.string().trim().min(2).max(160),
+  taxId: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ""))
+    .refine(isValidCuit, "El CUIT no es válido (revisá los 11 dígitos y el verificador)"),
+  category: z.string().trim().refine(isMerchantCategory, "Elegí un rubro de la lista"),
+};
+
 const createMerchantInput = z.object({
   name: z.string().trim().min(2).max(120),
+  ...merchantIdentityFields,
   slug: z.string().trim().regex(/^[a-z0-9-]{3,60}$/),
   branchName: z.string().trim().min(2).max(120),
   ownerEmail: z.email(),
@@ -51,9 +64,11 @@ export async function createMerchant(db: Db, ctx: StaffContext, rawInput: z.inpu
   const input = parse(createMerchantInput, rawInput);
 
   return db.transaction(async (tx) => {
+    const [sameTaxId] = await tx.select({ name: merchants.name }).from(merchants).where(eq(merchants.taxId, input.taxId));
+    if (sameTaxId) throw new DomainError("duplicate_merchant", `Ese CUIT ya es de "${sameTaxId.name}".`);
     const [merchant] = await tx
       .insert(merchants)
-      .values({ name: input.name, slug: input.slug })
+      .values({ name: input.name, slug: input.slug, legalName: input.legalName, taxId: input.taxId, category: input.category })
       .onConflictDoNothing()
       .returning();
     if (!merchant) throw new DomainError("invalid_input", "Ese identificador de comercio ya existe");
@@ -78,6 +93,34 @@ export async function createMerchant(db: Db, ctx: StaffContext, rawInput: z.inpu
       data: { ownerEmail: owner.email, branchId: branch.id },
     });
     return { merchant, branch };
+  });
+}
+
+const updateMerchantProfileInput = z.object({
+  merchantId: z.uuid(),
+  googleReviewsUrl: z.url({ protocol: /^https$/, error: "El link de reseñas debe empezar con https://" }).max(500).nullable(),
+});
+
+// Datos que completa el dueño por su cuenta (los fiscales los carga la plataforma).
+export async function updateMerchantProfile(db: Db, ctx: StaffContext, rawInput: z.input<typeof updateMerchantProfileInput>) {
+  const input = parse(updateMerchantProfileInput, rawInput);
+  requireOwner(ctx, input.merchantId);
+  return db.transaction(async (tx) => {
+    const [merchant] = await tx
+      .update(merchants)
+      .set({ googleReviewsUrl: input.googleReviewsUrl })
+      .where(eq(merchants.id, input.merchantId))
+      .returning();
+    await audit(tx, {
+      merchantId: input.merchantId,
+      actorType: "staff",
+      actorId: ctx.staffUserId,
+      action: "merchant.profile_updated",
+      entityType: "merchant",
+      entityId: input.merchantId,
+      data: { googleReviewsUrl: input.googleReviewsUrl },
+    });
+    return merchant;
   });
 }
 

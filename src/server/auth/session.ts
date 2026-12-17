@@ -21,7 +21,7 @@ export type Viewer = {
   staff: StaffContext | null;
 };
 
-type SignUpMetadata = { full_name?: unknown; account_type?: unknown; merchant_name?: unknown; branch_name?: unknown };
+type SignUpMetadata = { full_name?: unknown; account_type?: unknown; merchant_name?: unknown; branch_name?: unknown; legal_name?: unknown; tax_id?: unknown; category?: unknown };
 
 // Usuario de la request actual. El alta de personal se completa en el primer
 // acceso después de confirmar el email, con los datos que dejó el formulario
@@ -55,7 +55,15 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       authUserId,
       email,
       fullName,
-      merchant: merchantName ? { name: merchantName, branchName: String(metadata.branch_name ?? "").trim() || "Principal" } : null,
+      merchant: merchantName
+        ? {
+            name: merchantName,
+            branchName: String(metadata.branch_name ?? "").trim() || "Principal",
+            legalName: String(metadata.legal_name ?? ""),
+            taxId: String(metadata.tax_id ?? ""),
+            category: String(metadata.category ?? ""),
+          }
+        : null,
     }).catch((error) => {
       console.error("No se pudo completar el alta de personal", error);
       return null;

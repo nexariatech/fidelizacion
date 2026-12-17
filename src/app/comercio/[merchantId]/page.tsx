@@ -6,12 +6,13 @@ import {
   createBranchAction,
   createRewardAction,
   toggleRewardAction,
+  updateMerchantProfileAction,
   updateProgramAction,
   voidPurchaseAction,
 } from "@/app/actions/staff";
 import { ActionForm } from "@/components/action-form";
-import { Badge, Card, Empty, Field, Input, Select } from "@/components/ui";
-import { formatDate, formatMoney } from "@/lib/format";
+import { Badge, ButtonLink, Card, Empty, Field, Input, Select } from "@/components/ui";
+import { formatDate, formatMoney, moneyInputProps } from "@/lib/format";
 import { requestOrigin } from "@/lib/origin";
 import { requireStaff } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
@@ -31,7 +32,12 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{d.merchant.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{d.merchant.name}</h1>
+        <ButtonLink href="/comercio" variant="secondary">
+          Ir a la caja
+        </ButtonLink>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
@@ -57,6 +63,23 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
         </div>
       </Card>
 
+      <Card title="Datos del comercio">
+        <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-neutral-500">Razón social</dt>
+          <dd>{d.merchant.legalName ?? "—"}</dd>
+          <dt className="text-neutral-500">CUIT</dt>
+          <dd>{d.merchant.taxId ?? "—"}</dd>
+          <dt className="text-neutral-500">Rubro</dt>
+          <dd>{d.merchant.category ?? "—"}</dd>
+        </dl>
+        <ActionForm action={updateMerchantProfileAction} submitLabel="Guardar" variant="secondary">
+          {hidden}
+          <Field label="Link de reseñas de Google (opcional)" hint="Los clientes lo ven en tu página para dejarte una reseña">
+            <Input name="googleReviewsUrl" type="url" placeholder="https://g.page/r/..." defaultValue={d.merchant.googleReviewsUrl ?? ""} />
+          </Field>
+        </ActionForm>
+      </Card>
+
       <div className="grid gap-6 md:grid-cols-2">
         <Card title="Programa de puntos">
           <ActionForm action={updateProgramAction} submitLabel="Guardar">
@@ -69,7 +92,7 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
                 <Input name="pointsPerUnit" type="number" min={1} defaultValue={d.program.pointsPerUnit} required />
               </Field>
               <Field label="Por cada ($)">
-                <Input name="unitAmount" inputMode="decimal" defaultValue={String(d.program.unitAmountCents / 100)} required />
+                <Input name="unitAmount" {...moneyInputProps} defaultValue={String(d.program.unitAmountCents / 100)} required />
               </Field>
             </div>
             <Field label="Calcular sobre">
@@ -136,13 +159,17 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
           <ActionForm action={assignEmployeeAction} submitLabel="Asignar empleado" variant="secondary">
             {hidden}
             <Input name="email" type="email" placeholder="Email (debe estar registrado)" required />
-            <Select name="branchId" required>
-              {d.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
+            {d.branches.length === 1 ? (
+              <input type="hidden" name="branchId" value={d.branches[0].id} />
+            ) : (
+              <Select name="branchId" required>
+                {d.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            )}
           </ActionForm>
         </Card>
       </div>

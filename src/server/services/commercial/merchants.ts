@@ -3,13 +3,15 @@ import { z } from "zod";
 import type { Db, Tx } from "../../db/client";
 import { branches, contracts, loyaltyPrograms, merchants, sellerAssignments, staffAssignments } from "../../db/schema";
 import { hasPermission, type StaffContext } from "../../auth/context";
+import { isValidCuit } from "../../domain/cuit";
 import { DomainError } from "../../domain/errors";
 import { parse } from "../../domain/validation";
 import { audit } from "../audit";
-import { ensureStaffUser } from "../management";
+import { ensureStaffUser, merchantIdentityFields } from "../management";
 import { DEFAULT_PROGRAM, slugify } from "../staff-accounts";
 import { requireAssignableSeller, requireMerchantAccess } from "./access";
 import { notifyStaff } from "./notifications";
+import { isMerchantCategory } from "@/lib/merchant-categories";
 
 export const commercialStatuses = ["potential", "negotiating", "contracted", "active", "suspended", "terminated"] as const;
 export type CommercialStatus = (typeof commercialStatuses)[number];
@@ -34,14 +36,8 @@ const optionalText = (max: number) =>
     .nullish()
     .transform((v) => v || null);
 
-const merchantFields = {
+const commonFields = {
   name: z.string().trim().min(2).max(120),
-  taxId: z
-    .string()
-    .nullish()
-    .transform(normalizeTaxId)
-    .refine((v) => v === null || /^[0-9]{11}$/.test(v), "El CUIT debe tener 11 dígitos"),
-  category: optionalText(80),
   address: optionalText(200),
   city: optionalText(80),
   lat: z.number().min(-90).max(90).nullish(),
@@ -53,6 +49,28 @@ const merchantFields = {
     .nullish()
     .transform((v) => v || null),
   notes: optionalText(2000),
+};
+
+const cuitMessage = "El CUIT no es válido (revisá los 11 dígitos y el verificador)";
+
+// Alta de prospecto: razón social, CUIT y rubro son opcionales (el vendedor
+// puede no tenerlos aún), pero si se cargan se validan igual que en el alta operativa.
+const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const createFields = {
+  ...commonFields,
+  legalName: z.preprocess(emptyToUndefined, merchantIdentityFields.legalName.optional()),
+  taxId: z.preprocess(emptyToUndefined, merchantIdentityFields.taxId.optional()),
+  category: z.preprocess(emptyToUndefined, merchantIdentityFields.category.optional()),
+};
+
+// Edición: un campo ausente (undefined) conserva el valor actual. Los comercios
+// anteriores a estas reglas pueden tener CUIT, razón social o rubro vacíos o
+// fuera de la lista; se aceptan mientras no se cambien (ver resolveFiscalFields).
+const updateFields = {
+  ...commonFields,
+  legalName: z.string().trim().max(160).nullish(),
+  taxId: z.string().nullish(),
+  category: z.string().trim().max(80).nullish(),
 };
 
 export type DuplicateCandidate = { id: string; name: string; reason: string; mine: boolean };
@@ -112,7 +130,7 @@ async function uniqueSlug(tx: Tx, name: string) {
 }
 
 const createProspectInput = z.object({
-  ...merchantFields,
+  ...createFields,
   commercialStatus: z.enum(["potential", "negotiating"]).default("potential"),
   // Solo admin: vendedor titular (si lo carga un vendedor, es él) y zona.
   titularSellerId: z.uuid().nullish(),
@@ -150,6 +168,7 @@ export async function createProspect(db: Db, ctx: StaffContext, rawInput: z.inpu
         name: input.name,
         slug: await uniqueSlug(tx, input.name),
         commercialStatus: input.commercialStatus,
+        legalName: input.legalName,
         taxId: input.taxId,
         category: input.category,
         address: input.address,
@@ -196,29 +215,55 @@ export async function createProspect(db: Db, ctx: StaffContext, rawInput: z.inpu
 
 const updateMerchantInput = z.object({
   merchantId: z.uuid(),
-  ...merchantFields,
+  ...updateFields,
   zoneId: z.uuid().nullish(),
 });
 
+type MerchantRow = typeof merchants.$inferSelect;
+
+// Razón social, CUIT y rubro de una edición. Ausente = sin cambios. Vaciar un
+// dato que ya estaba cargado no se permite; uno que nunca se cargó (comercio
+// anterior a estas reglas) puede seguir vacío. Rubro: de la lista, o el que ya tenía.
+export function resolveFiscalFields(
+  merchant: Pick<MerchantRow, "legalName" | "taxId" | "category">,
+  input: { legalName?: string | null; taxId?: string | null; category?: string | null },
+) {
+  const legalName = input.legalName === undefined ? merchant.legalName : input.legalName?.trim() || null;
+  if (legalName === null && merchant.legalName !== null) throw new DomainError("invalid_input", "La razón social es obligatoria.");
+
+  const taxId = input.taxId === undefined ? merchant.taxId : normalizeTaxId(input.taxId);
+  if (taxId === null && merchant.taxId !== null) throw new DomainError("invalid_input", "El CUIT es obligatorio.");
+  if (taxId !== null && taxId !== merchant.taxId && !isValidCuit(taxId)) throw new DomainError("invalid_input", cuitMessage);
+
+  const category = input.category === undefined ? merchant.category : input.category?.trim() || null;
+  if (category === null && merchant.category !== null) throw new DomainError("invalid_input", "Elegí un rubro de la lista.");
+  if (category !== null && category !== merchant.category && !isMerchantCategory(category)) {
+    throw new DomainError("invalid_input", "Elegí un rubro de la lista.");
+  }
+  return { legalName, taxId, category };
+}
+
 // Vendedor de la cartera: contacto, dirección, ubicación, rubro y notas.
-// Nombre, CUIT y zona son datos sensibles: solo el admin.
+// Nombre, razón social, CUIT y zona son datos sensibles: solo el admin.
 export async function updateMerchantInfo(db: Db, ctx: StaffContext, rawInput: z.input<typeof updateMerchantInput>) {
   const input = parse(updateMerchantInput, rawInput);
   if ((input.lat == null) !== (input.lng == null)) throw new DomainError("invalid_input", "Ubicación incompleta");
   return db.transaction(async (tx) => {
     const { access, merchant } = await requireMerchantAccess(tx, ctx, input.merchantId, "merchants.edit");
     const isAdmin = access === "admin";
-    if (!isAdmin && (input.name !== merchant.name || input.taxId !== merchant.taxId)) {
-      throw new DomainError("forbidden", "El nombre y el CUIT solo los cambia el administrador.");
+    const fiscal = resolveFiscalFields(merchant, input);
+    if (!isAdmin && (input.name !== merchant.name || fiscal.taxId !== merchant.taxId || fiscal.legalName !== merchant.legalName)) {
+      throw new DomainError("forbidden", "El nombre, la razón social y el CUIT solo los cambia el administrador.");
     }
-    if (input.taxId && input.taxId !== merchant.taxId) {
-      const dup = await findDuplicateMerchants(tx, ctx, { name: input.name, taxId: input.taxId }, merchant.id);
+    if (fiscal.taxId && fiscal.taxId !== merchant.taxId) {
+      const dup = await findDuplicateMerchants(tx, ctx, { name: input.name, taxId: fiscal.taxId }, merchant.id);
       if (dup.length > 0) throw new DomainError("duplicate_merchant", `Ese CUIT ya es de "${dup[0].name}".`);
     }
     const values = {
       name: input.name,
-      taxId: input.taxId,
-      category: input.category,
+      legalName: fiscal.legalName,
+      taxId: fiscal.taxId,
+      category: fiscal.category,
       address: input.address,
       city: input.city,
       lat: input.lat ?? null,

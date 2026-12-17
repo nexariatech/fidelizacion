@@ -15,7 +15,7 @@ import { deactivateStaffUser, inviteStaff, updateStaffUser } from "@/server/serv
 import { cancelVisit, recordVisit, rescheduleVisit, scheduleVisit } from "@/server/services/commercial/visits";
 import { registerPurchase } from "@/server/services/purchases";
 import { acceptStaffInvitation } from "@/server/services/staff-accounts";
-import { createAuthUser, createCustomer, createMerchant, createPlatformAdmin, createPlatformUser, createSeller, key, setupTestDb } from "./helpers";
+import { createAuthUser, createCustomer, createMerchant, createPlatformAdmin, createPlatformUser, createSeller, key, setupTestDb, validCuit } from "./helpers";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -30,7 +30,14 @@ afterAll(async () => close());
 let n = 0;
 function prospect(extra: Record<string, unknown> = {}) {
   n++;
-  return { name: `Panadería ${n} ${randomUUID().slice(0, 6)}`, address: `Calle ${n} ${randomUUID().slice(0, 4)}`, ...extra };
+  return {
+    name: `Panadería ${n} ${randomUUID().slice(0, 6)}`,
+    legalName: `Panadería ${n} S.R.L.`,
+    taxId: validCuit(),
+    category: "Panadería" as string,
+    address: `Calle ${n} ${randomUUID().slice(0, 4)}`,
+    ...extra,
+  };
 }
 
 async function plan() {
@@ -44,26 +51,50 @@ async function plan() {
 describe("alta de comercios por vendedores", () => {
   it("el vendedor da de alta un comercio fuera de su lista y queda titular", async () => {
     const seller = await createSeller(db);
-    const m = await createProspect(db, seller, prospect({ taxId: "20-12345678-3" }));
+    const m = await createProspect(db, seller, prospect({ taxId: "20-12345678-6" }));
     expect(m.commercialStatus).toBe("potential");
-    expect(m.taxId).toBe("20123456783");
+    expect(m.taxId).toBe("20123456786");
     expect(await merchantAccess(db, seller, m.id)).toBe("titular");
     const [audit] = await db.select().from(auditLog).where(eq(auditLog.entityId, m.id));
     expect(audit.action).toBe("merchant.prospect_created");
   });
 
+  it("en el prospecto razón social, CUIT y rubro son opcionales, pero si vienen se validan", async () => {
+    const seller = await createSeller(db);
+    await expect(createProspect(db, seller, prospect({ taxId: "20-12345678-5" }))).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(createProspect(db, seller, prospect({ taxId: "" }))).resolves.toBeTruthy();
+    await expect(createProspect(db, seller, prospect({ legalName: "", taxId: validCuit() }))).resolves.toBeTruthy();
+    await expect(createProspect(db, seller, prospect({ category: "Cualquier cosa" }))).rejects.toMatchObject({ code: "invalid_input" });
+    const m = await createProspect(db, seller, prospect({ legalName: "Panificadora Sur S.A." }));
+    expect(m.legalName).toBe("Panificadora Sur S.A.");
+  });
+
+  it("en la edición el rubro debe ser de la lista, salvo el que el comercio ya tenía", async () => {
+    const seller = await createSeller(db);
+    const m = await createProspect(db, seller, prospect());
+    await expect(updateMerchantInfo(db, seller, { merchantId: m.id, name: m.name, category: "Otra cosa" })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    const ok = await updateMerchantInfo(db, seller, { merchantId: m.id, name: m.name, category: "Cafetería" });
+    expect(ok.category).toBe("Cafetería");
+    // Un comercio anterior a la lista cerrada se puede seguir editando sin tocar el rubro.
+    await db.update(merchants).set({ category: "Rubro viejo" }).where(eq(merchants.id, m.id));
+    const legacy = await updateMerchantInfo(db, seller, { merchantId: m.id, name: m.name, category: "Rubro viejo", contactName: "Ana" });
+    expect(legacy.category).toBe("Rubro viejo");
+  });
+
   it("bloquea duplicados por CUIT, teléfono o nombre+dirección sin revelar la cartera ajena", async () => {
     const a = await createSeller(db);
     const b = await createSeller(db);
-    const base = prospect({ taxId: "30711222333", contactPhone: "+54 9 11 4444-5555" });
+    const base = prospect({ taxId: "30711222339", contactPhone: "+54 9 11 4444-5555" });
     await createProspect(db, a, base);
-    await expect(createProspect(db, b, prospect({ taxId: "30-71122233-3" }))).rejects.toMatchObject({ code: "duplicate_merchant" });
+    await expect(createProspect(db, b, prospect({ taxId: "30-71122233-9" }))).rejects.toMatchObject({ code: "duplicate_merchant" });
     await expect(createProspect(db, b, prospect({ contactPhone: "011 4444 5555" }))).rejects.toMatchObject({ code: "duplicate_merchant" });
-    await expect(createProspect(db, b, { name: base.name.toUpperCase(), address: ` ${base.address}  ` })).rejects.toMatchObject({
+    await expect(createProspect(db, b, prospect({ name: base.name.toUpperCase(), address: ` ${base.address}  ` }))).rejects.toMatchObject({
       code: "duplicate_merchant",
     });
     // El admin puede forzar el alta.
-    const forced = await createProspect(db, admin, { ...prospect({ taxId: null }), name: base.name, address: base.address, allowDuplicate: true });
+    const forced = await createProspect(db, admin, { ...prospect(), name: base.name, address: base.address, allowDuplicate: true });
     expect(forced.id).toBeTruthy();
   });
 

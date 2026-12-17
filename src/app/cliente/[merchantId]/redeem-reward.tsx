@@ -59,13 +59,16 @@ export function RedeemReward({ rewardId, branches }: Props) {
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="w-auto flex-1">
-        {branches.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.name}
-          </option>
-        ))}
-      </Select>
+      {/* Con una sola sucursal no hay nada que elegir. */}
+      {branches.length > 1 && (
+        <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="w-auto flex-1">
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </Select>
+      )}
       <Button onClick={request} disabled={pending || !branchId}>
         {auth ? "Generar otro código" : "Canjear"}
       </Button>

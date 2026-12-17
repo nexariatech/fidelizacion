@@ -26,7 +26,7 @@ export default async function ProfilePage() {
           <Field label="Teléfono">
             <Input name="phone" type="tel" autoComplete="tel" placeholder="11 2345 6789" defaultValue={profile.phone ?? ""} required />
           </Field>
-          <Field label="Fecha de nacimiento">
+          <Field label="Fecha de nacimiento" hint="Recibí descuentos y promos exclusivas en tu cumpleaños">
             <Input name="birthDate" type="date" autoComplete="bday" defaultValue={profile.birthDate ?? ""} required />
           </Field>
         </ActionForm>

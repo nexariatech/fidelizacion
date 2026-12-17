@@ -7,6 +7,7 @@ import {
   createMerchant,
   createReward,
   setRewardActive,
+  updateMerchantProfile,
   updateProgram,
 } from "@/server/services/management";
 import { registerPurchase } from "@/server/services/purchases";
@@ -18,6 +19,7 @@ import {
   createPlatformAdmin,
   key,
   setupTestDb,
+  validCuit,
 } from "./helpers";
 
 let db: Db;
@@ -28,6 +30,7 @@ beforeAll(async () => {
 });
 afterAll(async () => close());
 
+const identity = () => ({ legalName: "Razón Social S.R.L.", taxId: validCuit(), category: "Gastronomía" as const });
 const rule = { accrualBase: "total" as const, pointsPerUnit: 1, unitAmountCents: 10_000 };
 
 describe("alta de comercio", () => {
@@ -35,6 +38,7 @@ describe("alta de comercio", () => {
     const admin = await createPlatformAdmin(db);
     const owner = await createAuthUser(db, "Duenia@Cafe.test");
     const r = await createMerchant(db, admin, {
+      ...identity(),
       name: "Café Central",
       slug: "cafe-central",
       branchName: "Centro",
@@ -46,11 +50,22 @@ describe("alta de comercio", () => {
     expect(ownerCtx?.assignments).toEqual([{ merchantId: r.merchant.id, branchId: null, role: "owner" }]);
   });
 
+  it("exige CUIT válido y rubro de la lista", async () => {
+    const admin = await createPlatformAdmin(db);
+    await createAuthUser(db, "cuit@test.local");
+    const input = { name: "Con CUIT", slug: "con-cuit", branchName: "Centro", ownerEmail: "cuit@test.local", programName: "Plan", ...rule };
+    await expect(createMerchant(db, admin, { ...input, ...identity(), taxId: "20-12345678-5" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(createMerchant(db, admin, { ...input, ...identity(), category: "Inventado" as never })).rejects.toMatchObject({ code: "invalid_input" });
+    const ok = await createMerchant(db, admin, { ...input, ...identity(), taxId: "20-12345678-6" });
+    expect(ok.merchant.taxId).toBe("20123456786");
+  });
+
   it("solo el administrador de plataforma puede crear comercios", async () => {
     const m = await createMerchantFixture(db);
     await createAuthUser(db, "otro@test.local");
     await expect(
       createMerchant(db, m.owner, {
+        ...identity(),
         name: "Comercio X",
         slug: "x-x-x",
         branchName: "Sucursal",
@@ -65,6 +80,7 @@ describe("alta de comercio", () => {
     const admin = await createPlatformAdmin(db);
     await expect(
       createMerchant(db, admin, {
+        ...identity(),
         name: "Sin dueño",
         slug: "sin-duenio",
         branchName: "Centro",
@@ -77,6 +93,21 @@ describe("alta de comercio", () => {
 });
 
 describe("gestión del dueño", () => {
+  it("el dueño guarda el link de reseñas de Google (solo https) y el empleado no puede", async () => {
+    const m = await createMerchantFixture(db);
+    const url = "https://g.page/r/abc123/review";
+    const saved = await updateMerchantProfile(db, m.owner, { merchantId: m.merchant.id, googleReviewsUrl: url });
+    expect(saved.googleReviewsUrl).toBe(url);
+    await expect(updateMerchantProfile(db, m.owner, { merchantId: m.merchant.id, googleReviewsUrl: "http://g.page/x" })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    await expect(updateMerchantProfile(db, m.employeeA, { merchantId: m.merchant.id, googleReviewsUrl: url })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    const cleared = await updateMerchantProfile(db, m.owner, { merchantId: m.merchant.id, googleReviewsUrl: null });
+    expect(cleared.googleReviewsUrl).toBeNull();
+  });
+
   it("crea sucursal, asigna empleado y el empleado solo ve esa sucursal", async () => {
     const m = await createMerchantFixture(db);
     const branch = await createBranch(db, m.owner, { merchantId: m.merchant.id, name: "Sur" });

@@ -3,7 +3,8 @@ import { DomainError, type DomainErrorCode } from "@/server/domain/errors";
 // code: el error de negocio, para que el formulario reaccione (p. ej. ofrecer el
 // alta del cliente cuando el DNI no está registrado).
 // points: puntos sumados (+) o descontados (−) por la operación, para mostrarlos grandes en la caja.
-export type ActionState = { error?: string; message?: string; code?: DomainErrorCode; points?: number } | null;
+// balance: saldo total del cliente después de la operación.
+export type ActionState = { error?: string; message?: string; code?: DomainErrorCode; points?: number; balance?: number } | null;
 
 const messages: Record<DomainErrorCode, string> = {
   invalid_input: "Revisa los datos ingresados.",

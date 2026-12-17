@@ -43,6 +43,13 @@
       "when": 1796403107368,
       "tag": "0005_roles_plataforma",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797433695230,
+      "tag": "0006_redundant_landau",
+      "breakpoints": true
     }
   ]
 }

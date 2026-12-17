@@ -1,7 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { getDb } from "@/server/db/client";
+import { merchants } from "@/server/db/schema";
+import { parseStaffSignUp } from "@/server/domain/staff-signup";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/action-result";
 import { requestOrigin, safeNextPath } from "@/lib/origin";
@@ -20,40 +24,39 @@ export async function signIn(_: ActionState, formData: FormData): Promise<Action
   redirect(safeNextPath(formData.get("next")));
 }
 
-const staffSignUpInput = credentials.extend({
-  fullName: z.string().trim().min(2).max(120),
-  merchantName: z.string().trim().max(120),
-  branchName: z.string().trim().max(120),
-});
-
-// Alta de personal (dueño o empleado), separada de la de clientes. La cuenta de
-// personal y el comercio se crean en el primer acceso, ya confirmado el email
-// (ver getViewer), con los datos que quedan en los metadatos de la cuenta.
+// Alta de dueños (los empleados los agrega el dueño desde su panel). La cuenta
+// de personal y el comercio se crean en el primer acceso, ya confirmado el
+// email (ver getViewer), con los datos que quedan en los metadatos de la cuenta.
 export async function signUpStaff(_: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = staffSignUpInput.safeParse({
-    ...Object.fromEntries(formData),
-    merchantName: formData.get("merchantName") ?? "",
+  const raw = Object.fromEntries(formData);
+  const parsed = parseStaffSignUp({
+    ...raw,
     branchName: formData.get("branchName") ?? "",
+    confirmPassword: formData.get("confirmPassword") ?? "",
   });
-  if (!parsed.success) return { error: "Completa nombre, email y una contraseña de al menos 8 caracteres." };
-  const isOwner = formData.get("role") !== "employee";
-  if (isOwner && parsed.data.merchantName.length < 2) return { error: "Escribe el nombre de tu comercio." };
+  if (!parsed.ok) return { error: parsed.error };
+  const { data } = parsed;
+  const [taken] = await getDb().select({ id: merchants.id }).from(merchants).where(eq(merchants.taxId, data.taxId));
+  if (taken) return { error: "Ya hay un comercio registrado con ese CUIT." };
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
+  const { data: result, error } = await supabase.auth.signUp({
+    email: data.email,
+    password: data.password,
     options: {
       data: {
-        full_name: parsed.data.fullName,
+        full_name: data.fullName,
         account_type: "staff",
-        merchant_name: isOwner ? parsed.data.merchantName : null,
-        branch_name: isOwner ? parsed.data.branchName || "Principal" : null,
+        merchant_name: data.merchantName,
+        legal_name: data.legalName,
+        tax_id: data.taxId,
+        category: data.category,
+        branch_name: data.branchName || "Principal",
       },
       emailRedirectTo: callbackUrl(await requestOrigin(), "/inicio"),
     },
   });
   if (error) return { error: "No se pudo crear la cuenta. ¿Ya estás registrado?" };
-  if (data.session) redirect("/inicio");
+  if (result.session) redirect("/inicio");
   return { message: "Te enviamos un correo para confirmar tu cuenta. Al confirmarla entras directo a tu panel." };
 }
 

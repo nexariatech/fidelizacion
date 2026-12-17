@@ -11,6 +11,7 @@ import {
   createBranch,
   createReward,
   setRewardActive,
+  updateMerchantProfile,
   updateProgram,
 } from "@/server/services/management";
 import { syncWalletBalance } from "@/server/services/wallet";
@@ -52,8 +53,9 @@ export async function registerPurchaseAction(_: ActionState, formData: FormData)
     after(() => syncWalletBalance(r.purchase.membershipId, r.balance));
     if (!r.replayed) after(() => notifyPointsEarned(getDb(), r.purchase.id));
     return {
-      message: `Compra de ${formatMoney(r.purchase.amountCents)} para ${r.customerName}: +${r.purchase.pointsAwarded} pts. Saldo: ${r.balance} pts.`,
+      message: `Compra de ${formatMoney(r.purchase.amountCents)} registrada para ${r.customerName}.`,
       points: r.purchase.pointsAwarded,
+      balance: r.balance,
     };
   } catch (error) {
     return toActionError(error);
@@ -146,6 +148,18 @@ export async function updateProgramAction(_: ActionState, formData: FormData): P
       unitAmountCents,
     });
     return "Programa actualizado.";
+  });
+}
+
+export async function updateMerchantProfileAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { staff } = await requireStaff();
+  const merchantId = text(formData, "merchantId");
+  return ownerAction(merchantId, async () => {
+    await updateMerchantProfile(getDb(), staff, {
+      merchantId,
+      googleReviewsUrl: text(formData, "googleReviewsUrl") || null,
+    });
+    return "Datos del comercio guardados.";
   });
 }
 

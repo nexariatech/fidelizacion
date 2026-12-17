@@ -7,7 +7,7 @@ import { registerStaffAccount } from "@/server/services/staff-accounts";
 import { assignEmployee } from "@/server/services/management";
 import { registerPurchase } from "@/server/services/purchases";
 import { maskName, normalizeDni } from "@/server/domain/dni";
-import { createAuthUser, createCustomer, createMerchant, key, newDni, setupTestDb } from "./helpers";
+import { createAuthUser, createCustomer, createMerchant, key, newDni, setupTestDb, validCuit } from "./helpers";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -71,14 +71,19 @@ describe("alta de cliente", () => {
   });
 });
 
+function shop(name: string, branchName: string, taxId = validCuit()) {
+  return { name, branchName, legalName: `${name} S.R.L.`, taxId, category: "Gastronomía" as const };
+}
+
 describe("alta de comercio", () => {
   it("el dueño crea su comercio con programa, sucursal y rol de dueño, sin ser cliente", async () => {
     const user = await createAuthUser(db);
+    const cuit = validCuit();
     const ctx = await registerStaffAccount(db, {
       authUserId: user.id,
       email: user.email,
       fullName: "Dueña",
-      merchant: { name: "Café Central", branchName: "Centro" },
+      merchant: shop("Café Central", "Centro", cuit),
     });
     expect(ctx?.assignments).toHaveLength(1);
     const { merchantId, role } = ctx!.assignments[0];
@@ -88,15 +93,29 @@ describe("alta de comercio", () => {
     expect(await db.select().from(customers).where(eq(customers.authUserId, user.id))).toHaveLength(0);
 
     // Repetir el alta (por ejemplo, dos requests en paralelo) no crea otro comercio.
-    await registerStaffAccount(db, { authUserId: user.id, email: user.email, fullName: "Dueña", merchant: { name: "Café Central", branchName: "Centro" } });
+    await registerStaffAccount(db, { authUserId: user.id, email: user.email, fullName: "Dueña", merchant: shop("Café Central", "Centro", cuit) });
     const assignments = await db.select().from(staffAssignments).where(eq(staffAssignments.merchantId, merchantId));
     expect(assignments).toHaveLength(1);
+  });
+
+  it("exige CUIT válido y no deja repetirlo entre comercios", async () => {
+    const user = await createAuthUser(db);
+    const bad = { ...shop("Sin CUIT", "Centro"), taxId: "20-12345678-5" };
+    await expect(registerStaffAccount(db, { authUserId: user.id, email: user.email, fullName: "Equis", merchant: bad })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    const cuit = validCuit();
+    await registerStaffAccount(db, { authUserId: user.id, email: user.email, fullName: "Equis", merchant: shop("Uno", "Centro", cuit) });
+    const other = await createAuthUser(db);
+    await expect(
+      registerStaffAccount(db, { authUserId: other.id, email: other.email, fullName: "Otro", merchant: shop("Dos", "Centro", cuit) }),
+    ).rejects.toMatchObject({ code: "duplicate_merchant" });
   });
 
   it("dos comercios con el mismo nombre reciben identificadores distintos", async () => {
     const make = async () => {
       const u = await createAuthUser(db);
-      return registerStaffAccount(db, { authUserId: u.id, email: u.email, fullName: "Equis", merchant: { name: "Pizzería Roma", branchName: "Única" } });
+      return registerStaffAccount(db, { authUserId: u.id, email: u.email, fullName: "Equis", merchant: shop("Pizzería Roma", "Única") });
     };
     const [a, b] = [await make(), await make()];
     expect(a!.assignments[0].merchantId).not.toBe(b!.assignments[0].merchantId);

@@ -63,6 +63,17 @@ export default async function CustomerMerchantPage({ params }: { params: Promise
         )}
       </section>
 
+      {detail.merchant.googleReviewsUrl && (
+        <a
+          href={detail.merchant.googleReviewsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block rounded-2xl border border-neutral-200 bg-white p-4 text-center text-sm font-semibold text-brand-700 hover:bg-neutral-50"
+        >
+          Dejanos tu reseña en Google
+        </a>
+      )}
+
       {isGoogleWalletEnabled() && <GoogleWalletButton merchantId={merchantId} />}
 
       <Card title="Recompensas">
