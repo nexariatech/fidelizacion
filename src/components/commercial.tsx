@@ -1,7 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge, Button } from "./ui";
-import { commercialStatusLabels, contractStatusLabels, visitResultLabels, visitStatusLabels } from "@/lib/commercial-labels";
+import {
+  billingPaymentStatusLabels,
+  billingStatusLabels,
+  commercialStatusLabels,
+  contractStatusLabels,
+  subscriptionStatusLabels,
+  visitResultLabels,
+  visitStatusLabels,
+} from "@/lib/commercial-labels";
 
 export function StatusBadge({ map, value }: { map: Record<string, { label: string; tone: "neutral" | "green" | "red" | "amber" }>; value: string | null | undefined }) {
   const item = value ? map[value] : undefined;
@@ -10,6 +18,9 @@ export function StatusBadge({ map, value }: { map: Record<string, { label: strin
 
 export const CommercialStatus = ({ value }: { value: string }) => <StatusBadge map={commercialStatusLabels} value={value} />;
 export const ContractStatus = ({ value }: { value: string }) => <StatusBadge map={contractStatusLabels} value={value} />;
+export const BillingStatus = ({ value }: { value: string }) => <StatusBadge map={billingStatusLabels} value={value} />;
+export const SubscriptionStatus = ({ value }: { value: string | null }) => <StatusBadge map={subscriptionStatusLabels} value={value} />;
+export const BillingPaymentStatus = ({ value }: { value: string }) => <StatusBadge map={billingPaymentStatusLabels} value={value} />;
 export const VisitResult = ({ value }: { value: string | null }) => <StatusBadge map={visitResultLabels} value={value} />;
 export const VisitStatus = ({ value }: { value: string }) => <StatusBadge map={visitStatusLabels} value={value} />;
 

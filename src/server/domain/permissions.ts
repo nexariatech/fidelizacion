@@ -15,6 +15,7 @@ export const permissionLabels = {
   "admin.contracts": "Admin: contrataciones y planes",
   "admin.users": "Admin: usuarios, roles y permisos",
   "admin.audit": "Admin: auditoría",
+  "admin.billing": "Admin: cobranzas y facturación",
 } as const;
 
 export type Permission = keyof typeof permissionLabels;

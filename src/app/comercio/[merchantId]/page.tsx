@@ -12,22 +12,27 @@ import {
   voidPurchaseAction,
 } from "@/app/actions/staff";
 import { ActionForm } from "@/components/action-form";
+import { DirectDebitCard } from "@/components/direct-debit-card";
 import { Badge, ButtonLink, Card, Empty, Field, Input, Select } from "@/components/ui";
 import { formatDate, formatMoney, moneyInputProps } from "@/lib/format";
 import { requestOrigin } from "@/lib/origin";
 import { requireStaff } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { DomainError } from "@/server/domain/errors";
+import { isMercadoPagoConfigured } from "@/server/integrations/mercadopago";
+import { ownerBilling } from "@/server/services/commercial/billing";
 import { signedFileUrls } from "@/server/integrations/storage";
 import { ownerDashboard } from "@/server/services/queries";
 
-export default async function OwnerPage({ params }: { params: Promise<{ merchantId: string }> }) {
+export default async function OwnerPage({ params, searchParams }: { params: Promise<{ merchantId: string }>; searchParams: Promise<{ debito?: string }> }) {
   const { merchantId } = await params;
+  const sp = await searchParams;
   const { staff } = await requireStaff();
   const d = await ownerDashboard(getDb(), staff, merchantId).catch((e) => {
     if (e instanceof DomainError) notFound();
     throw e;
   });
+  const billing = await ownerBilling(getDb(), staff, merchantId);
   const imageUrls = await signedFileUrls(d.rewards.map((r) => r.imagePath));
   const hidden = <input type="hidden" name="merchantId" value={merchantId} />;
   const joinUrl = `${await requestOrigin()}/unirse/${d.merchant.slug}`;
@@ -55,6 +60,8 @@ export default async function OwnerPage({ params }: { params: Promise<{ merchant
           </div>
         ))}
       </div>
+
+      <DirectDebitCard merchantId={merchantId} billing={billing} configured={isMercadoPagoConfigured()} justSubscribed={sp.debito === "ok"} />
 
       <Card title="QR para el mostrador">
         <div className="flex flex-wrap items-center gap-6">

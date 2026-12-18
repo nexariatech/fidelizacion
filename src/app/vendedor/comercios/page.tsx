@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CommercialStatus, FilterBar, FilterField } from "@/components/commercial";
+import { BillingStatus, CommercialStatus, FilterBar, FilterField } from "@/components/commercial";
 import { Badge, ButtonLink, Card, Empty, Input, Select } from "@/components/ui";
 import { assignmentKindLabels, commercialStatusLabels, visitPurposeLabels, visitResultLabels } from "@/lib/commercial-labels";
 import { formatDayAr, formatWhen } from "@/lib/format";
@@ -55,6 +55,7 @@ export default async function SellerMerchants({ searchParams }: { searchParams: 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{r.name}</span>
                     <CommercialStatus value={r.commercialStatus} />
+                    {r.billingStatus !== "none" && <BillingStatus value={r.billingStatus} />}
                     {r.access !== "titular" && (
                       <Badge tone="amber">
                         {assignmentKindLabels[r.access]}

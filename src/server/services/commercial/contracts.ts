@@ -6,6 +6,7 @@ import { hasPermission, type StaffContext } from "../../auth/context";
 import { DomainError } from "../../domain/errors";
 import { parse } from "../../domain/validation";
 import { audit } from "../audit";
+import { afterContractTerminated } from "./billing";
 import { requireAssignableSeller, requireMerchantAccess } from "./access";
 import { moveCommercialStatus } from "./merchants";
 import { notifyAdmins, notifyStaff } from "./notifications";
@@ -196,7 +197,7 @@ const terminateInput = z.object({
 export async function terminateContract(db: Db, ctx: StaffContext, rawInput: z.input<typeof terminateInput>) {
   if (!hasPermission(ctx, "admin.contracts")) throw new DomainError("forbidden");
   const input = parse(terminateInput, rawInput);
-  return db.transaction(async (tx) => {
+  const terminated = await db.transaction(async (tx) => {
     const [contract] = await tx.select().from(contracts).where(eq(contracts.id, input.contractId)).for("update");
     if (!contract) throw new DomainError("not_found");
     if (contract.status !== "active") throw new DomainError("invalid_input", "Solo se dan de baja contrataciones activas");
@@ -221,6 +222,9 @@ export async function terminateContract(db: Db, ctx: StaffContext, rawInput: z.i
     });
     return updated;
   });
+  // Cancela el débito automático; si algo falla no bloquea la baja.
+  await afterContractTerminated(db, terminated.id);
+  return terminated;
 }
 
 const updateInput = z.object({
