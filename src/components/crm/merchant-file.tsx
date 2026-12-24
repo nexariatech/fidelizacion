@@ -13,6 +13,7 @@ import { MerchantMap } from "@/components/merchant-map";
 import { Badge, Card, Empty, Field, Input, Select } from "@/components/ui";
 import { assignmentKindLabels, visitPurposeLabels } from "@/lib/commercial-labels";
 import { formatDateTimeAr, formatDayAr, formatMoney, formatWhen, moneyInputProps } from "@/lib/format";
+import { todayAr } from "@/server/services/commercial/period";
 import type { merchantDetail } from "@/server/services/commercial/queries";
 import { MerchantForm } from "./merchant-form";
 import { VisitFileUpload } from "./visit-file-upload";
@@ -58,7 +59,7 @@ export function MerchantFile({
   const pendingVisits = detail.visits.filter((v) => v.status === "scheduled");
   const pastVisits = detail.visits.filter((v) => v.status !== "scheduled");
   const currentTemps = detail.assignments.filter((a) => a.kind !== "titular" && a.current);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayAr();
 
   return (
     <div className="space-y-6">

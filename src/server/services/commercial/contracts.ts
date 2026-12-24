@@ -7,6 +7,7 @@ import { DomainError } from "../../domain/errors";
 import { parse } from "../../domain/validation";
 import { audit } from "../audit";
 import { afterContractTerminated } from "./billing";
+import { todayAr } from "./period";
 import { requireAssignableSeller, requireMerchantAccess } from "./access";
 import { moveCommercialStatus } from "./merchants";
 import { notifyAdmins, notifyStaff } from "./notifications";
@@ -94,7 +95,7 @@ export async function createContract(db: Db, ctx: StaffContext, rawInput: z.inpu
     if (!plan || !plan.active) throw new DomainError("not_found", "Plan no disponible");
     const sellerId = input.sellerId ?? ctx.staffUserId;
     await requireAssignableSeller(tx, sellerId);
-    if (input.signedAt > new Date().toISOString().slice(0, 10)) throw new DomainError("invalid_input", "La fecha de contratación no puede ser futura");
+    if (input.signedAt > todayAr()) throw new DomainError("invalid_input", "La fecha de contratación no puede ser futura");
 
     const [contract] = await tx
       .insert(contracts)
