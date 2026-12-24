@@ -5,6 +5,7 @@ import { requireSellerArea } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { DomainError } from "@/server/domain/errors";
 import { isStorageEnabled } from "@/server/integrations/storage";
+import { merchantQrCodes } from "@/server/services/commercial/qr-codes";
 import { listPlans, merchantDetail } from "@/server/services/commercial/queries";
 
 export default async function SellerMerchantPage({ params }: { params: Promise<{ merchantId: string }> }) {
@@ -16,7 +17,7 @@ export default async function SellerMerchantPage({ params }: { params: Promise<{
     if (error instanceof DomainError) notFound();
     throw error;
   });
-  const plans = await listPlans(db, true);
+  const [plans, qrCodes] = await Promise.all([listPlans(db, true), merchantQrCodes(db, merchantId)]);
   const inPortfolio = detail.access !== "visit";
   const isAdmin = detail.access === "admin";
   return (
@@ -30,6 +31,7 @@ export default async function SellerMerchantPage({ params }: { params: Promise<{
       canReport={isAdmin || hasPermission(staff, "incidents.report")}
       plans={plans}
       storageEnabled={isStorageEnabled()}
+      qrCodes={qrCodes}
     />
   );
 }

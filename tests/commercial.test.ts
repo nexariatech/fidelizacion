@@ -10,7 +10,7 @@ import { createContract, terminateContract, validateContract } from "@/server/se
 import { setCustomerStatus } from "@/server/services/commercial/customer-admin";
 import { activateMerchant, createProspect, setCommercialStatus, updateMerchantInfo } from "@/server/services/commercial/merchants";
 import { dashboard, listSellers, listStaffUsers, merchantDetail, sellerHome, sellerPortfolio } from "@/server/services/commercial/queries";
-import { parsePeriod } from "@/server/services/commercial/period";
+import { parsePeriod, todayAr } from "@/server/services/commercial/period";
 import { deactivateStaffUser, inviteStaff, updateStaffUser } from "@/server/services/commercial/users";
 import { cancelVisit, recordVisit, rescheduleVisit, scheduleVisit } from "@/server/services/commercial/visits";
 import { registerPurchase } from "@/server/services/purchases";
@@ -280,7 +280,7 @@ describe("contrataciones", () => {
     const p = await plan();
     const m = await createProspect(db, s, prospect());
     await recordVisit(db, s, { merchantId: m.id, purpose: "sale", result: "contracted" });
-    await createContract(db, s, { merchantId: m.id, planId: p.id, signedAt: new Date().toISOString().slice(0, 10) });
+    await createContract(db, s, { merchantId: m.id, planId: p.id, signedAt: todayAr() });
     const d = await dashboard(db, { period: parsePeriod(), sellerId: s.staffUserId });
     expect(d.contracts.signed).toBe(1);
     expect(d.visits.visitedMerchants).toBe(1);

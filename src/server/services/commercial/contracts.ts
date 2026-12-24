@@ -6,6 +6,8 @@ import { hasPermission, type StaffContext } from "../../auth/context";
 import { DomainError } from "../../domain/errors";
 import { parse } from "../../domain/validation";
 import { audit } from "../audit";
+import { afterContractTerminated } from "./billing";
+import { todayAr } from "./period";
 import { requireAssignableSeller, requireMerchantAccess } from "./access";
 import { moveCommercialStatus } from "./merchants";
 import { notifyAdmins, notifyStaff } from "./notifications";
@@ -93,7 +95,7 @@ export async function createContract(db: Db, ctx: StaffContext, rawInput: z.inpu
     if (!plan || !plan.active) throw new DomainError("not_found", "Plan no disponible");
     const sellerId = input.sellerId ?? ctx.staffUserId;
     await requireAssignableSeller(tx, sellerId);
-    if (input.signedAt > new Date().toISOString().slice(0, 10)) throw new DomainError("invalid_input", "La fecha de contratación no puede ser futura");
+    if (input.signedAt > todayAr()) throw new DomainError("invalid_input", "La fecha de contratación no puede ser futura");
 
     const [contract] = await tx
       .insert(contracts)
@@ -196,7 +198,7 @@ const terminateInput = z.object({
 export async function terminateContract(db: Db, ctx: StaffContext, rawInput: z.input<typeof terminateInput>) {
   if (!hasPermission(ctx, "admin.contracts")) throw new DomainError("forbidden");
   const input = parse(terminateInput, rawInput);
-  return db.transaction(async (tx) => {
+  const terminated = await db.transaction(async (tx) => {
     const [contract] = await tx.select().from(contracts).where(eq(contracts.id, input.contractId)).for("update");
     if (!contract) throw new DomainError("not_found");
     if (contract.status !== "active") throw new DomainError("invalid_input", "Solo se dan de baja contrataciones activas");
@@ -221,6 +223,9 @@ export async function terminateContract(db: Db, ctx: StaffContext, rawInput: z.i
     });
     return updated;
   });
+  // Cancela el débito automático; si algo falla no bloquea la baja.
+  await afterContractTerminated(db, terminated.id);
+  return terminated;
 }
 
 const updateInput = z.object({

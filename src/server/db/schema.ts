@@ -101,6 +101,11 @@ export const staffInvitations = pgTable("staff_invitations", {
 
 export const merchantStatus = pgEnum("merchant_status", ["active", "suspended"]);
 
+// Estado de cobranza del comercio. none: sin débito (o sin contrato); active: al
+// día; past_due: pago rechazado, en período de gracia; suspended: suspendido POR
+// FALTA DE PAGO (solo este estado se reactiva solo al cobrar).
+export const billingStatus = pgEnum("billing_status", ["none", "active", "past_due", "suspended"]);
+
 // Ciclo comercial del comercio para 1puntomás. Un prospecto es un comercio
 // "potencial" sin programa, sucursales ni personal; los recibe al activarse.
 // status (arriba) es el operativo: suspendido/baja lo pasan a suspended.
@@ -146,6 +151,11 @@ export const merchants = pgTable(
     contactPhone: text("contact_phone"),
     contactEmail: text("contact_email"),
     notes: text("notes"),
+    billingStatus: billingStatus("billing_status").notNull().default("none"),
+    // Desde cuándo está en mora (primer pago rechazado sin regularizar).
+    pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+    // Prórroga manual del admin: no se suspende hasta esta fecha.
+    billingGraceUntil: date("billing_grace_until"),
     createdByStaffId: uuid("created_by_staff_id").references((): AnyPgColumn => staffUsers.id),
     createdAt: createdAt(),
   },
@@ -630,4 +640,86 @@ export const staffNotifications = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("staff_notifications_recipient_idx").on(t.recipientId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Cobranzas (débito automático con Mercado Pago)
+// ---------------------------------------------------------------------------
+
+export const subscriptionStatus = pgEnum("subscription_status", ["pending", "authorized", "paused", "cancelled"]);
+export const billingPaymentStatus = pgEnum("billing_payment_status", ["approved", "rejected", "pending", "refunded", "cancelled"]);
+export const billingPaymentSource = pgEnum("billing_payment_source", ["mercadopago", "manual"]);
+
+// Una suscripción de Mercado Pago por contratación: se crea un plan de suscripción
+// (mp_plan_id) y el dueño se adhiere con su cuenta (mp_preapproval_id).
+export const billingSubscriptions = pgTable(
+  "billing_subscriptions",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id").notNull().references(() => merchants.id),
+    contractId: uuid("contract_id").notNull().unique().references(() => contracts.id),
+    mpPlanId: text("mp_plan_id").notNull().unique(),
+    mpPreapprovalId: text("mp_preapproval_id").unique(),
+    initPoint: text("init_point").notNull(),
+    status: subscriptionStatus("status").notNull().default("pending"),
+    amountCents: integer("amount_cents").notNull(),
+    nextPaymentDate: timestamp("next_payment_date", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("billing_subscriptions_merchant_idx").on(t.merchantId)],
+);
+
+export const billingPayments = pgTable(
+  "billing_payments",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id").notNull().references(() => merchants.id),
+    subscriptionId: uuid("subscription_id").references(() => billingSubscriptions.id),
+    mpAuthorizedPaymentId: text("mp_authorized_payment_id").unique(),
+    mpPaymentId: text("mp_payment_id"),
+    amountCents: integer("amount_cents").notNull(),
+    status: billingPaymentStatus("status").notNull(),
+    source: billingPaymentSource("source").notNull().default("mercadopago"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("billing_payments_merchant_idx").on(t.merchantId, t.createdAt)],
+);
+
+// Una sola fila (id = true): configuración global de cobranzas.
+export const billingSettings = pgTable(
+  "billing_settings",
+  {
+    id: boolean("id").primaryKey().default(true),
+    graceDays: integer("grace_days").notNull().default(7),
+  },
+  (t) => [check("billing_settings_single", sql`${t.id}`), check("billing_settings_grace", sql`${t.graceDays} >= 0`)],
+);
+
+// ---------------------------------------------------------------------------
+// Carteles con QR impresos por adelantado
+// ---------------------------------------------------------------------------
+
+// El cartel apunta a /q/<code>; el comercio se vincula al concretar la venta.
+export const qrCodes = pgTable(
+  "qr_codes",
+  {
+    id: id(),
+    code: text("code").notNull().unique(),
+    // Los generados juntos, para imprimirlos juntos.
+    batchId: uuid("batch_id").notNull(),
+    merchantId: uuid("merchant_id").references(() => merchants.id),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    linkedBy: uuid("linked_by").references(() => staffUsers.id),
+    createdBy: uuid("created_by").notNull().references(() => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("qr_codes_batch_idx").on(t.batchId),
+    index("qr_codes_merchant_idx").on(t.merchantId),
+    check("qr_codes_link", sql`(${t.merchantId} is null) = (${t.linkedAt} is null)`),
+  ],
 );

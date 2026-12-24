@@ -57,6 +57,20 @@
       "when": 1797550643919,
       "tag": "0007_absurd_frightful_four",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797552488645,
+      "tag": "0008_ordinary_lorna_dane",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798077657559,
+      "tag": "0009_qr_codes",
+      "breakpoints": true
     }
   ]
 }

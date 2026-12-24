@@ -42,6 +42,19 @@ const actionLabels: Record<string, string> = {
   "customer.updated": "Cliente modificado",
   "customer.blocked": "Cliente bloqueado",
   "customer.unblocked": "Cliente desbloqueado",
+  "billing.subscription_created": "Débito automático: link generado",
+  "billing.subscription_cancelled": "Débito automático cancelado",
+  "billing.amount_updated": "Débito automático: monto actualizado",
+  "billing.manual_payment": "Pago manual registrado",
+  "billing.payment_regularized": "Cobranza regularizada",
+  "billing.past_due": "Comercio en mora",
+  "billing.suspended": "Suspendido por falta de pago",
+  "billing.reactivated": "Reactivado (cobranza)",
+  "billing.grace_granted": "Días de gracia otorgados",
+  "billing.settings_changed": "Configuración de cobranzas",
+  "qr.batch_created": "Carteles QR generados",
+  "qr.linked": "Cartel QR vinculado",
+  "qr.unlinked": "Cartel QR desvinculado",
 };
 
 export function actionLabel(action: string) {

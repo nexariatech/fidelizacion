@@ -18,7 +18,8 @@ export type DomainErrorCode =
   | "account_type_conflict"
   | "customer_blocked"
   | "duplicate_merchant"
-  | "seller_inactive";
+  | "seller_inactive"
+  | "qr_already_linked";
 
 export class DomainError extends Error {
   constructor(

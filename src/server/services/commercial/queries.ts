@@ -138,6 +138,7 @@ export async function sellerPortfolio(db: DbOrTx, ctx: StaffContext, filters: Po
       contactName: merchants.contactName,
       contactPhone: merchants.contactPhone,
       commercialStatus: merchants.commercialStatus,
+      billingStatus: merchants.billingStatus,
       kinds: sql<string[]>`array_agg(distinct ${sellerAssignments.kind}::text)`,
       endsAt: sql<Date | null>`max(${sellerAssignments.endsAt})`,
     })
@@ -173,6 +174,7 @@ export async function sellerPortfolio(db: DbOrTx, ctx: StaffContext, filters: Po
           contactName: merchants.contactName,
           contactPhone: merchants.contactPhone,
           commercialStatus: merchants.commercialStatus,
+          billingStatus: merchants.billingStatus,
         })
         .from(merchants)
         .where(inArray(merchants.id, extra))

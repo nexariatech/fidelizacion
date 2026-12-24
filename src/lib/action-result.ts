@@ -27,6 +27,7 @@ const messages: Record<DomainErrorCode, string> = {
   customer_blocked: "La cuenta de este cliente está bloqueada. Consultá con 1puntomás.",
   duplicate_merchant: "Ese comercio ya está cargado.",
   seller_inactive: "Ese vendedor está dado de baja.",
+  qr_already_linked: "Ese QR ya está vinculado a otro comercio.",
 };
 
 // Traduce errores de negocio a mensajes para el usuario; el resto se relanza.

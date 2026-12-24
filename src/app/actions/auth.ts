@@ -1,14 +1,16 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/server/db/client";
 import { merchants } from "@/server/db/schema";
 import { parseStaffSignUp } from "@/server/domain/staff-signup";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, supabaseEnv } from "@/lib/supabase/server";
 import type { ActionState } from "@/lib/action-result";
 import { requestOrigin, safeNextPath } from "@/lib/origin";
+import { parseNewPassword } from "@/lib/password-reset";
 
 const credentials = z.object({
   email: z.email(),
@@ -22,6 +24,47 @@ export async function signIn(_: ActionState, formData: FormData): Promise<Action
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: "Email o contraseña incorrectos." };
   redirect(safeNextPath(formData.get("next")));
+}
+
+// Cliente sin cookies: no toca la sesión del navegador.
+function recoveryClient() {
+  const { url, anonKey } = supabaseEnv();
+  return createClient(url, anonKey, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+// Recupero de contraseña. El link se suele abrir en otro navegador (la app de
+// correo, el celular), donde PKCE no puede canjearlo: por eso este pedido usa el
+// flujo implícito.
+export async function requestPasswordReset(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = z.email().safeParse(formData.get("email"));
+  if (!parsed.success) return { error: "Escribe un email válido." };
+  const { error } = await recoveryClient().auth.resetPasswordForEmail(parsed.data, { redirectTo: `${await requestOrigin()}/nueva-clave` });
+  // Misma respuesta siempre: Supabase solo limita cuentas que existen, así que
+  // mostrar el error revelaría quién está registrado.
+  if (error) console.error("No se pudo pedir el recupero de contraseña", error.code, error.status, error.message);
+  return { message: "Si hay una cuenta con ese email, te llegará un link para elegir una contraseña nueva. Revisa el spam o vuelve a intentarlo en unos minutos." };
+}
+
+export async function updatePassword(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = parseNewPassword(Object.fromEntries(formData));
+  if (!parsed.ok) return { error: parsed.error };
+  const { accessToken, refreshToken, password } = parsed.data;
+  const tokens = { access_token: accessToken, refresh_token: refreshToken };
+  const supabase = recoveryClient();
+  const session = await supabase.auth.setSession(tokens);
+  if (session.error) return { error: "El link venció o ya se usó. Pide uno nuevo." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error?.code === "same_password") return { error: "La contraseña nueva tiene que ser distinta de la anterior." };
+  if (error?.code === "weak_password") return { error: "La contraseña es demasiado débil. Prueba con una más larga." };
+  if (error) return { error: "No se pudo cambiar la contraseña. Intenta de nuevo." };
+  // Cierra cualquier otra sesión abierta con la contraseña anterior.
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+  if (signOutError) console.error("No se pudieron cerrar las otras sesiones", signOutError.code, signOutError.message);
+  // Recién con la contraseña cambiada queda iniciada la sesión en este navegador.
+  await (await createSupabaseServerClient()).auth.setSession(tokens);
+  redirect("/inicio");
 }
 
 // Alta de dueños (los empleados los agrega el dueño desde su panel). La cuenta

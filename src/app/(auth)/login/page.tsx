@@ -37,6 +37,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <div className="mt-4">
             <PasswordForm next={next} />
           </div>
+          <p className="mt-3 text-center">
+            <Link href="/recuperar" className="font-medium text-brand-700">
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </p>
           <p className="mt-4 text-center">
             ¿Tienes un comercio?{" "}
             <Link href="/registro/comercio" className="font-medium text-brand-700">

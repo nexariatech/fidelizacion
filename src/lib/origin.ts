@@ -10,6 +10,13 @@ export async function requestOrigin() {
   return `${proto}://${host}`;
 }
 
+// Dominio para lo que queda impreso (carteles y QR descargados): un QR en papel
+// es permanente y no puede llevar el dominio de un preview ni localhost, así que
+// en producción va fijado con APP_ORIGIN.
+export async function publicOrigin() {
+  return process.env.APP_ORIGIN?.replace(/\/+$/, "") || (await requestOrigin());
+}
+
 // Solo rutas internas, para que nadie use el login como redirección a otro sitio.
 export function safeNextPath(next: unknown) {
   return typeof next === "string" && next.startsWith("/") && !next.startsWith("//") ? next : "/inicio";

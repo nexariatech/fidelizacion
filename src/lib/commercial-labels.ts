@@ -56,3 +56,25 @@ export function label<T extends { label: string }>(map: Record<string, T>, key: 
 export function percent(value: number | null) {
   return value === null ? "—" : `${Math.round(value * 1000) / 10}%`;
 }
+
+export const billingStatusLabels: Record<string, { label: string; tone: Tone }> = {
+  none: { label: "Sin débito", tone: "neutral" },
+  active: { label: "Al día", tone: "green" },
+  past_due: { label: "En mora", tone: "amber" },
+  suspended: { label: "Suspendido por falta de pago", tone: "red" },
+};
+
+export const subscriptionStatusLabels: Record<string, { label: string; tone: Tone }> = {
+  pending: { label: "Pendiente de adhesión", tone: "amber" },
+  authorized: { label: "Débito activo", tone: "green" },
+  paused: { label: "Pausado", tone: "amber" },
+  cancelled: { label: "Cancelado", tone: "red" },
+};
+
+export const billingPaymentStatusLabels: Record<string, { label: string; tone: Tone }> = {
+  approved: { label: "Aprobado", tone: "green" },
+  rejected: { label: "Rechazado", tone: "red" },
+  pending: { label: "Pendiente", tone: "amber" },
+  refunded: { label: "Devuelto", tone: "neutral" },
+  cancelled: { label: "Cancelado", tone: "neutral" },
+};

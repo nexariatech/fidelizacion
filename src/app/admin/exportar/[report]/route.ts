@@ -5,8 +5,9 @@ import { getDb } from "@/server/db/client";
 import type { Permission } from "@/server/domain/permissions";
 import { toCsv } from "@/lib/csv";
 import { formatDateTimeAr, formatDayAr } from "@/lib/format";
-import { commercialStatusLabels, contractStatusLabels, visitPurposeLabels, visitResultLabels, visitStatusLabels } from "@/lib/commercial-labels";
+import { billingStatusLabels, subscriptionStatusLabels, commercialStatusLabels, contractStatusLabels, visitPurposeLabels, visitResultLabels, visitStatusLabels } from "@/lib/commercial-labels";
 import { actionLabel } from "@/lib/audit-labels";
+import { billingOverview } from "@/server/services/commercial/billing";
 import { parsePeriod } from "@/server/services/commercial/period";
 import {
   auditFor,
@@ -27,6 +28,7 @@ const permissionFor: Record<string, Permission> = {
   contrataciones: "admin.contracts",
   clientes: "admin.customers",
   auditoria: "admin.audit",
+  cobranzas: "admin.billing",
   vendedores: "admin.dashboard",
   "contrataciones-por-mes": "admin.dashboard",
   "contrataciones-por-vendedor": "admin.dashboard",
@@ -142,6 +144,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       csv = toCsv(
         ["Fecha", "Usuario", "Operación", "Código", "Comercio", "Entidad", "Id", "Datos"],
         rows.map((a) => [formatDateTimeAr(a.createdAt), a.actorName ?? a.actorType, actionLabel(a.action), a.action, a.merchantName, a.entityType, a.entityId, a.data ? JSON.stringify(a.data) : ""]),
+      );
+      break;
+    }
+    case "cobranzas": {
+      const { rows } = await billingOverview(db, viewer.staff, { status: q.get("estado") || undefined, zoneId: zoneId, sellerId });
+      csv = toCsv(
+        ["Comercio", "Plan", "Monto mensual ($)", "Estado de cobranza", "Débito", "Días de mora", "Último pago", "Prórroga hasta", "Vendedor", "Zona"],
+        rows.map((r) => [
+          r.merchantName,
+          r.planName,
+          pesos(r.monthlyPriceCents),
+          billingStatusLabels[r.billingStatus]?.label,
+          r.subscriptionStatus ? subscriptionStatusLabels[r.subscriptionStatus]?.label : "Sin suscripción",
+          r.daysPastDue,
+          r.lastPaymentAt ? formatDayAr(r.lastPaymentAt) : "",
+          r.billingGraceUntil ? formatDayAr(r.billingGraceUntil) : "",
+          r.sellerName,
+          r.zoneName,
+        ]),
       );
       break;
     }
