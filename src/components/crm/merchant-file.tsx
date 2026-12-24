@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { createContractAction, reportIncidentAction, resolveIncidentAction, setCommercialStatusAction } from "@/app/actions/commercial";
+import {
+  createContractAction,
+  linkQrCodeAction,
+  reportIncidentAction,
+  resolveIncidentAction,
+  setCommercialStatusAction,
+  unlinkQrCodeAction,
+} from "@/app/actions/commercial";
 import { ActionForm } from "@/components/action-form";
 import { CommercialStatus, ContractStatus, Details, Textarea, VisitResult, VisitStatus } from "@/components/commercial";
 import { MerchantMap } from "@/components/merchant-map";
@@ -30,6 +37,7 @@ export function MerchantFile({
   zones,
   adminPanels,
   storageEnabled,
+  qrCodes,
 }: {
   detail: Detail;
   viewerId: string;
@@ -43,6 +51,7 @@ export function MerchantFile({
   zones?: { id: string; name: string }[];
   adminPanels?: React.ReactNode;
   storageEnabled: boolean;
+  qrCodes: { id: string; code: string }[];
 }) {
   const m = detail.merchant;
   const visitOnly = detail.access === "visit";
@@ -310,6 +319,34 @@ export function MerchantFile({
                 <MerchantForm merchant={m} isAdmin={isAdmin} zones={zones} />
               </Details>
             )}
+          </div>
+        </Card>
+      )}
+
+      {canEdit && (
+        <Card title="Carteles QR">
+          <div className="space-y-4">
+            {qrCodes.length === 0 ? (
+              <Empty>Sin carteles vinculados.</Empty>
+            ) : (
+              <ul className="divide-y divide-neutral-100 text-sm">
+                {qrCodes.map((q) => (
+                  <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <code>{q.code}</code>
+                    <ActionForm action={unlinkQrCodeAction} submitLabel="Desvincular" variant="secondary" className="flex items-center gap-2">
+                      <input type="hidden" name="qrId" value={q.id} />
+                      <input type="hidden" name="merchantId" value={m.id} />
+                    </ActionForm>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ActionForm action={linkQrCodeAction} submitLabel="Vincular" variant="secondary">
+              <input type="hidden" name="merchantId" value={m.id} />
+              <Field label="Código del cartel" hint="Está impreso debajo del QR">
+                <Input name="code" required autoCapitalize="characters" />
+              </Field>
+            </ActionForm>
           </div>
         </Card>
       )}

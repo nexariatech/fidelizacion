@@ -15,7 +15,7 @@ import { ActionForm } from "@/components/action-form";
 import { DirectDebitCard } from "@/components/direct-debit-card";
 import { Badge, ButtonLink, Card, Empty, Field, Input, Select } from "@/components/ui";
 import { formatDate, formatMoney, moneyInputProps } from "@/lib/format";
-import { requestOrigin } from "@/lib/origin";
+import { publicOrigin } from "@/lib/origin";
 import { requireStaff } from "@/server/auth/session";
 import { getDb } from "@/server/db/client";
 import { DomainError } from "@/server/domain/errors";
@@ -35,8 +35,10 @@ export default async function OwnerPage({ params, searchParams }: { params: Prom
   const billing = await ownerBilling(getDb(), staff, merchantId);
   const imageUrls = await signedFileUrls(d.rewards.map((r) => r.imagePath));
   const hidden = <input type="hidden" name="merchantId" value={merchantId} />;
-  const joinUrl = `${await requestOrigin()}/unirse/${d.merchant.slug}`;
+  const joinUrl = `${await publicOrigin()}/unirse/${d.merchant.slug}`;
   const joinQrSvg = await QRCode.toString(joinUrl, { type: "svg", margin: 1, width: 220 });
+  // Para imprimir: grande y con el margen blanco que piden los lectores.
+  const joinQrPng = await QRCode.toDataURL(joinUrl, { width: 1200, margin: 4 });
 
   return (
     <>
@@ -69,6 +71,13 @@ export default async function OwnerPage({ params, searchParams }: { params: Prom
           <div className="min-w-0 space-y-2 text-sm text-neutral-600">
             <p>Imprímelo y déjalo a la vista. El cliente lo escanea, entra con Google, carga su DNI una sola vez y queda registrado en tu programa. Para sumar puntos después, solo te dice su DNI.</p>
             <code className="block break-all select-all rounded bg-neutral-100 p-2 text-xs">{joinUrl}</code>
+            <a
+              href={joinQrPng}
+              download={`qr-${d.merchant.slug}.png`}
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 py-2 font-display text-sm font-bold text-neutral-800 hover:border-neutral-400 hover:bg-neutral-100"
+            >
+              Descargar QR
+            </a>
           </div>
         </div>
       </Card>

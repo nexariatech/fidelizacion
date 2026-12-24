@@ -698,3 +698,28 @@ export const billingSettings = pgTable(
   },
   (t) => [check("billing_settings_single", sql`${t.id}`), check("billing_settings_grace", sql`${t.graceDays} >= 0`)],
 );
+
+// ---------------------------------------------------------------------------
+// Carteles con QR impresos por adelantado
+// ---------------------------------------------------------------------------
+
+// El cartel apunta a /q/<code>; el comercio se vincula al concretar la venta.
+export const qrCodes = pgTable(
+  "qr_codes",
+  {
+    id: id(),
+    code: text("code").notNull().unique(),
+    // Los generados juntos, para imprimirlos juntos.
+    batchId: uuid("batch_id").notNull(),
+    merchantId: uuid("merchant_id").references(() => merchants.id),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    linkedBy: uuid("linked_by").references(() => staffUsers.id),
+    createdBy: uuid("created_by").notNull().references(() => staffUsers.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("qr_codes_batch_idx").on(t.batchId),
+    index("qr_codes_merchant_idx").on(t.merchantId),
+    check("qr_codes_link", sql`(${t.merchantId} is null) = (${t.linkedAt} is null)`),
+  ],
+);

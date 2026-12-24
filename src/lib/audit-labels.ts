@@ -52,6 +52,9 @@ const actionLabels: Record<string, string> = {
   "billing.reactivated": "Reactivado (cobranza)",
   "billing.grace_granted": "Días de gracia otorgados",
   "billing.settings_changed": "Configuración de cobranzas",
+  "qr.batch_created": "Carteles QR generados",
+  "qr.linked": "Cartel QR vinculado",
+  "qr.unlinked": "Cartel QR desvinculado",
 };
 
 export function actionLabel(action: string) {

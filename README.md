@@ -54,6 +54,15 @@ pnpm dev
 3. Supabase → Authentication → URL Configuration → Redirect URLs: agregar `http://localhost:3000/**`,
    la URL del túnel si se usa (`https://*.devtunnels.ms/**`) y la de producción.
 
-El QR del mostrador de cada comercio está en su panel (`/comercio/<id>`) y abre `/unirse/<slug>`.
+El QR del mostrador de cada comercio está en su panel (`/comercio/<id>`), se puede descargar en PNG y abre `/unirse/<slug>`.
+
+## Carteles QR (impresos por adelantado)
+
+1. Definir `APP_ORIGIN` con el dominio definitivo: es lo que queda impreso.
+2. Admin → Carteles QR: generar un lote e imprimirlo. Cada cartel apunta a `/q/<código>`.
+3. Al concretar la venta, vincular el código al comercio: escaneando el cartel con la sesión de vendedor
+   o admin, o escribiéndolo en la ficha del comercio.
+4. Desde ese momento el cartel lleva a `/unirse/<slug>` (cuando el comercio ya opera). Se puede desvincular
+   y volver a vincular.
 
 Cambios de esquema: editar `src/server/db/schema.ts` y correr `pnpm db:generate`.

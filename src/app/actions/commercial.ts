@@ -15,6 +15,7 @@ import { createContract, reportIncident, resolveIncident, savePlan, terminateCon
 import { adminUpdateCustomer, setCustomerStatus } from "@/server/services/commercial/customer-admin";
 import { activateMerchant, createProspect, setCommercialStatus, updateMerchantInfo } from "@/server/services/commercial/merchants";
 import { markNotificationsRead } from "@/server/services/commercial/notifications";
+import { createQrBatch, linkQrCode, unlinkQrCode } from "@/server/services/commercial/qr-codes";
 import {
   cancelInvitation,
   deactivateStaffUser,
@@ -507,4 +508,20 @@ export async function markNotificationsReadAction(): Promise<void> {
   const ctx = await staffCtx();
   await markNotificationsRead(getDb(), ctx);
   revalidatePath("/", "layout");
+}
+
+// ---------------------------------------------------------------------------
+// Carteles QR
+// ---------------------------------------------------------------------------
+
+export async function createQrBatchAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run((ctx) => createQrBatch(getDb(), ctx, { quantity: int(fd, "quantity", 0)! }), "Carteles generados.");
+}
+
+export async function linkQrCodeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run((ctx) => linkQrCode(getDb(), ctx, { code: str(fd, "code"), merchantId: str(fd, "merchantId") }), "Cartel vinculado.");
+}
+
+export async function unlinkQrCodeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run((ctx) => unlinkQrCode(getDb(), ctx, { qrId: str(fd, "qrId"), merchantId: str(fd, "merchantId") }), "Cartel desvinculado.");
 }

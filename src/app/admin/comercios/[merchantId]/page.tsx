@@ -9,6 +9,7 @@ import { DomainError } from "@/server/domain/errors";
 import { isMercadoPagoConfigured } from "@/server/integrations/mercadopago";
 import { isStorageEnabled } from "@/server/integrations/storage";
 import { merchantBilling } from "@/server/services/commercial/billing";
+import { merchantQrCodes } from "@/server/services/commercial/qr-codes";
 import { assignableSellers, auditFor, listPlans, listZones, merchantDetail } from "@/server/services/commercial/queries";
 
 export default async function AdminMerchantPage({ params }: { params: Promise<{ merchantId: string }> }) {
@@ -21,12 +22,13 @@ export default async function AdminMerchantPage({ params }: { params: Promise<{ 
     throw error;
   });
   const canBill = hasPermission(staff, "admin.billing");
-  const [plans, sellers, zones, history, billing] = await Promise.all([
+  const [plans, sellers, zones, history, billing, qrCodes] = await Promise.all([
     listPlans(db, true),
     assignableSellers(db),
     listZones(db),
     hasPermission(staff, "admin.audit") ? auditFor(db, { merchantId }, 200) : Promise.resolve([]),
     canBill ? merchantBilling(db, merchantId) : Promise.resolve(null),
+    merchantQrCodes(db, merchantId),
   ]);
   return (
     <MerchantFile
@@ -41,6 +43,7 @@ export default async function AdminMerchantPage({ params }: { params: Promise<{ 
       sellers={sellers}
       zones={zones.filter((z) => z.active || z.id === detail.merchant.zoneId)}
       storageEnabled={isStorageEnabled()}
+      qrCodes={qrCodes}
       adminPanels={
         <>
           {billing && <AdminBillingCard merchantId={merchantId} billing={billing} configured={isMercadoPagoConfigured()} />}

@@ -7,6 +7,7 @@ import type { Permission } from "@/server/domain/permissions";
 const sections: { href: string; label: string; permission: Permission; exact?: boolean }[] = [
   { href: "/admin", label: "Tablero", permission: "admin.dashboard", exact: true },
   { href: "/admin/comercios", label: "Comercios", permission: "admin.merchants" },
+  { href: "/admin/qr", label: "Carteles QR", permission: "admin.merchants" },
   { href: "/admin/vendedores", label: "Vendedores", permission: "admin.sellers" },
   { href: "/admin/visitas", label: "Visitas", permission: "admin.visits" },
   { href: "/admin/contrataciones", label: "Contrataciones", permission: "admin.contracts" },
