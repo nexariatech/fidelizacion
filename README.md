@@ -56,6 +56,12 @@ pnpm dev
 
 El QR del mostrador de cada comercio está en su panel (`/comercio/<id>`), se puede descargar en PNG y abre `/unirse/<slug>`.
 
+## Recupero de contraseña
+
+El personal de comercios la recupera desde `/recuperar` (link en el login). Las Redirect URLs de Supabase
+tienen que cubrir `/nueva-clave` en cada dominio, y el email sale por el SMTP de Supabase
+(Authentication → Emails), no por las variables `SMTP_*` de la app.
+
 ## Carteles QR (impresos por adelantado)
 
 1. Definir `APP_ORIGIN` con el dominio definitivo: es lo que queda impreso.
